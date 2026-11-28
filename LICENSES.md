@@ -56,6 +56,7 @@ No changes to numerical values were made.
 |---|---|---|
 | `src/certoutage/data/SIG_20.npz`, `SIG_24.npz`, `SIG_C_20.npz`, `SIG_C_24.npz`, `PPP_l0p1_e3.npz`, `PPP_l0p1_e4.npz`, `GAMMA_l0p1_e4.npz` (all in the same data directory) | CC-BY-4.0 | Victor Rabiet, archive above; seven banks repacked from archive CSV arrays into NPZ without loss; array digests verified during extraction |
 | Remaining `src/certoutage/data/*.npz` | CC-BY-4.0 | Victor Rabiet, archive above; byte-identical copies, some filenames normalized (`N8.npz`/`N64.npz` become `m1_N8.npz`/`m1_N64.npz`) |
+| `m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`, `m3_N8.npz`, `commun.npz` (no longer distributed; installed by `fetch_banks` from the data record 10.5281/zenodo.24630633) | CC-BY-4.0 | Victor Rabiet, archive above; byte-identical copies, pinned in `src/certoutage/data/MANIFEST.json` |
 | `src/certoutage/data/MINORANTS_N20.json`, `src/certoutage/data/MINORANTS_N24.json` | CC-BY-4.0 | Victor Rabiet, archive above; byte-identical copies of final largest-interferer certificates |
 | `tests/regression/fixtures/*.csv`, `tests/regression/fixtures/*.json` | CC-BY-4.0 | Victor Rabiet, archive above; byte-identical regression data, some filenames simplified (`RESULTATS.csv` becomes `nakagami.csv`, `RESULTATS_gain_exact_gamma.json` becomes `gamma.json`) |
 | `src/certoutage/data/MANIFEST.json` | BSD-3-Clause | New generated integrity/provenance inventory by Victor Rabiet; does not relicense the bank contents |

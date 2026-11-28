@@ -19,7 +19,30 @@ python -m pip install certoutage
 ```
 
 The test suite runs on every push on Ubuntu (Python 3.10 to 3.14), macOS
-and Windows (Python 3.11 and 3.14), with python-flint 0.9.0.
+and Windows (Python 3.11 and 3.14), with python-flint 0.9.0. The wheel is
+about **5.24 MB** (at most 6 MB). The wheel, source distribution and source
+tree omit five large banks: `m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`,
+`m3_N8.npz` and `commun.npz`. Their digests remain pinned in the package.
+
+**Available immediately, offline:** Table II and all PPP regressions,
+including Figure 1 and the Nakagami interference campaign. The eight
+supplied signal sizes (8, 12, 16, 20, 24, 32, 48, 64), for m=1,2,3 and
+exact/Eq. (3) gain, work with interference; without interference they work
+except for the direct routes below. The supplied Chernoff signal banks at
+N=20,24 also work immediately. Other missing signal/Chernoff banks still
+require explicit retrieval or preparation.
+
+**Retrieve once for Table I and the direct routes:** m=1 at N=8,64, and
+m=2,3 at N=8, when lambda=0, g=0 or `interference="none"`:
+
+```python
+from certoutage import fetch_banks
+fetch_banks(8, 64)
+```
+
+This installs the five large banks and the small N=8,64 archives in the
+local cache. Subsequent queries work offline. The common bank is also an
+input to local thermal-bank generation; it is no longer bundled.
 
 The examples are in the repository and in the source distribution, not in
 the wheel. To run them, and the tests, from a clone of the repository (on
@@ -39,9 +62,10 @@ The only runtime dependencies are **python-flint 0.9.0 and NumPy**. Queries
 make no network requests and write no numerical banks. Only an explicit
 `fetch_banks()` call (or `prepare(..., fetch=True)`) downloads banks; every
 downloaded file is checked against SHA-256 digests pinned in the package.
-Queries do not access the original reproducibility archive. The supplied
-banks remain bundled in both the wheel and source distribution; explicit
-`prepare` calculates missing banks in the local cache. Calculation caches
+Queries do not access the original reproducibility archive. Small signal,
+interference and certificate banks remain in both distributions; explicit
+`prepare` calculates missing banks in the local cache once its required
+pinned inputs, including `commun.npz`, are installed. Calculation caches
 live in memory; `clear_cache()` releases them. SciPy is optional for historical
 regeneration tools, through `.[regenerate]`.
 
@@ -181,13 +205,16 @@ neither host is trusted. Use `url=` or `CERTOUTAGE_BANKS_URL` for another
 copy, or `fetch_banks(21, directory="/path/to/deposit")` for an offline
 installation from downloaded files. `CERTOUTAGE_OFFLINE=1` blocks downloads
 but allows `directory=`. See [retrieval details](docs/API.md#explicit-bank-retrieval).
-Fetched copies of the five large embedded banks give exactly the same
-contracts as the package copies. Nothing is removed from the wheel here.
+The five large banks live in `<cache>/fetched/`, outside the distributions.
+They retain exactly the same numerical contracts, receipts and source labels
+as their historical package copies. `fetched` is a bank-store origin, not a
+new value of `Contract.source`.
 
 Alternatively, calculate missing banks locally:
 
 ```python
-from certoutage import Model, prepare, floor
+from certoutage import Model, fetch_banks, prepare, floor
+fetch_banks(20)  # Obtain commun.npz; N=20 needs no archive.
 model = Model(N=21, m=2); prepare(model)
 print(floor(model, 1).contract.source)
 ```
@@ -239,7 +266,7 @@ submitted to IEEE Wireless Communications Letters.
 `certoutage` is a **subsequent extraction, dated 24 November 2026**. It
 reproduces Table II identically, as verified against the archived reference
 results, but it was not the software used to produce the submitted results.
-The original archive remains read-only. Banks are copied byte for byte or
+The original archive remains read-only. Shipped or explicitly fetched banks are copied byte for byte or
 repacked without loss; code changes are documented file by file. The archive
 DOI identifies the original reproducibility archive, not this software.
 

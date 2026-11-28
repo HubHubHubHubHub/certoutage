@@ -268,7 +268,7 @@ made (offline mode still requires `directory=`).
 
 Each archive, bank and descriptor is checked against byte counts and SHA-256
 digests in the package's byte-pinned `data/BANK_SET.json`. The five large
-embedded copies use the existing `data/MANIFEST.json` pins. Downloaded
+external banks use the existing `data/MANIFEST.json` pins. Downloaded
 manifests are never trusted. Streaming is bounded by the pinned file size;
 temporary `.part` files are deleted on success, failure and interruption.
 All archive members must match the exact pinned set, names, regular-file
@@ -298,12 +298,23 @@ name, stored name, verified digest, byte count and elapsed `seconds`.
 a verified existing local copy, and `fetched` means a newly installed copy.
 Archives install schema-1 pairs in `generated/`, so queries using them have
 `source="generated-banks"` and the usual generated-bank provenance. Copies
-of the five large embedded banks retain their original receipts, notes and
-contracts. The wheel still includes all its banks.
+of the five large banks retain their original receipts, notes and contracts.
+These five files are absent from the wheel and the source distribution.
 
 ## Bank store
 
 The store distinguishes `embedded`, `generated` and `fetched` origins.
+`m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`, `m3_N8.npz` and `commun.npz`
+are no longer package files, but remain in the unchanged pinned manifest.
+Call `fetch_banks(8, 64)` explicitly to install all five, or use `directory=`
+for an offline deposit. They support the direct route without interference
+(m=1,N=8/64 and m=2/3,N=8); `commun.npz` is also required for local
+thermal-bank generation: without it, `prepare` raises `BankNotAvailable`
+before any calculation (a dry run lists it as missing). `fetch_banks(N)`
+for the size being prepared, or `prepare(..., fetch=True)`, installs it;
+`fetch_banks(20)` obtains only that common input, since N=20 has no missing
+archive. Small signal banks, PPP/Gamma banks and
+central certificates remain bundled, including everything needed by Table II.
 For a name in the embedded manifest, resolution first uses the package file
 if present, then `<cache>/fetched/<name>`, otherwise raises `BankNotAvailable`
 with a `certoutage.fetch_banks(N)` hint. Every fetched load checks the same
@@ -332,7 +343,9 @@ identity scalars N, m and B where stored. The schema remains 1. Thermal
 identities include the canonical rational `thermal_ratio="10"`, the common
 bank digest and the exact gain or Chernoff input digest. Input digests are
 read from the embedded manifest or the generated input's JSON descriptor,
-without loading its arrays. Removing an input makes its thermal bank unready.
+without deserializing its arrays. For a fetched manifest entry, the file's
+bytes and digest are verified again before its metadata is used. Removing an
+input makes its thermal bank unready.
 The recorded source digest is metadata, not checked at read time; generator
 name and version are part of the hashed identity. Invalid data raises `IntegrityError`;
 a missing bank or descriptor raises public `BankNotAvailable(LookupError)`

@@ -41,12 +41,44 @@ python -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-On Windows, use `.venv\Scripts\python`. Continuous integration installs the
-package **non-editable** (`pip install ".[test]"`), so that the tests import
-the installed package and its bundled banks, and runs the suite on Ubuntu
-(Python 3.10 to 3.14), macOS and Windows (Python 3.11 and 3.14), and once
-more under `python -O` (Ubuntu, Python 3.13), where Python strips `assert`
-statements. A pull request must pass all of these jobs.
+On Windows, use `.venv\Scripts\python`. This first run skips tests marked
+`remote_banks` when the five large banks are absent. To run the complete
+bank-dependent suite, fetch once and require their presence:
+
+```sh
+.venv/bin/python tools/fetch_test_banks.py
+CERTOUTAGE_REQUIRE_BANKS=1 CERTOUTAGE_SLOW_TESTS=1 .venv/bin/python -m pytest
+```
+
+The fetch script calls `certoutage.fetch_banks(8, 64)`. Set
+`CERTOUTAGE_BANKS_DIRECTORY=/path/to/deposit` to install offline. Alternatively,
+set `CERTOUTAGE_TEST_BANKS=/path/to/five-files`; no download is then needed.
+The conftest otherwise reads `fetched/` in the launch cache, before fixtures
+redirect `CERTOUTAGE_CACHE_DIR`. It verifies every file's size and SHA-256
+before use and copies verified files into redirected caches. A corrupt
+source is an error. `CERTOUTAGE_REQUIRE_BANKS=1` fails if a bank is missing
+or any marked test tries to skip; `CERTOUTAGE_SLOW_TESTS=1` enables the
+marked forced-generation control. The separate local-deposit and published
+mirror opt-in controls retain their own switches below.
+
+Use `remote_banks` only for cases that actually need one of the five files,
+including dependencies of reference fixtures. Mark individual parameter
+cases when only those cases need banks. The marker's `copy=False` option
+keeps a test cache empty when its separately verified reference fixture
+supplies arrays, or when the test exercises explicit retrieval itself.
+Tests asserting the absence of `fetched/` must retain that assertion.
+**Never recommit the five files to `src/certoutage/data/`.** They are ignored
+and explicitly excluded from both distributions; their manifest pins stay.
+
+Continuous integration builds and installs a wheel, checks its 6 MB budget
+and data inventory, and runs the full bank-dependent suite on Ubuntu
+(Python 3.10 to 3.14), macOS and Windows (Python 3.11 and 3.14), plus
+`python -O` on Ubuntu 3.13. Banks are restored from an Actions cache keyed
+by OS and both manifests, and fetched only on a cache miss. A separate
+Ubuntu 3.13 job starts with an empty bank cache and `CERTOUTAGE_OFFLINE=1`:
+all unmarked tests run, including Table II and the PPP regressions. The
+offline test guard also refuses non-loopback socket connections. A pull
+request must pass all of these jobs.
 
 The suite includes regression tests that reproduce the archived results
 **bit for bit**: floats are compared through `float.hex`, not with a
@@ -123,13 +155,16 @@ Set `CERTOUTAGE_CACHE_DIR` for an isolated store when running examples.
 nonreplacement of existing banks and the all-combinations readiness check.
 Changing the published set requires copying its exact manifest bytes to
 `data/BANK_SET.json` and updating `BANK_SET_SHA256` together. Never obtain
-trust pins from a remote manifest. The five large embedded-bank copies use
+trust pins from a remote manifest. The five large external banks use
 `data/MANIFEST.json` pins, which must agree with the set's embedded entries.
-No mirror URL is registered until the actual files have been published.
+The registered mirrors are the published Zenodo record and GitHub release;
+the pinned files are identical on both.
 
 `tests/unit/test_fetch.py` uses small synthetic banks and local HTTP servers;
-it never needs a remote host. Real-deposit tests are opt-in with
-`CERTOUTAGE_BANKSET_DIR=/path/to/deposit`. The private
+it never needs a remote host. Its reference fixtures do need the five pinned
+large files. Real-deposit tests are opt-in with
+`CERTOUTAGE_BANKSET_DIR=/path/to/deposit`. Published-mirror controls are
+opt-in with `CERTOUTAGE_REAL_MIRRORS=1`. The private
 `_banks._withhold_embedded` context manager simulates absent package files;
 it is only an audit hook. Queries and dry runs must never fetch implicitly.
 

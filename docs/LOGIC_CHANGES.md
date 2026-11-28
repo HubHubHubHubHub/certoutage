@@ -502,7 +502,8 @@ supported combinations ready, or identify missing banks and input conflicts.
 The fetched origin supplies missing package copies under the same embedded
 manifest pins, retaining every receipt, note, source and numerical contract.
 A private scoped withholding hook tests that release path. Package files
-still have priority and no bank is removed from the wheel. The ordered
+still have priority. At that stage all banks remained in the wheel; the
+following distribution change removes the five large files. The ordered
 mirrors are the Zenodo data record 10.5281/zenodo.24630633 and the GitHub
 release `bankset-2026-11-28`; all 64 served files match the pinned digests.
 
@@ -512,3 +513,32 @@ corruption, forged archives, offline behavior and preservation; default tests
 reject twelve security mutations. Real-deposit controls check N=8,21,63 with
 and without package copies, and a local TLS control verifies both certificate
 rejection and explicit CA trust. The full suite also runs under python -O.
+
+
+## Small distributions and explicit large-bank installation (28 November 2026, unreleased)
+
+The source tree, wheel and sdist no longer contain m1_N8.npz, m1_N64.npz,
+m2_N8.npz, m3_N8.npz or commun.npz. Their historical and published digests
+remain unchanged in MANIFEST.json and BANK_SET.json. Existing resolution
+already selects a verified fetched copy when a package file is absent;
+no numerical kernel, API, route, descriptor or contract changes. One
+refusal moves earlier: `prepare` now raises `BankNotAvailable` before any
+generation when a pinned input that is never calculated locally (the common
+bank) is not installed, instead of after the useful-gain calculation; the
+message names `fetch_banks(N)` with its download size, or `fetch=True`. The wheel is about 5.24 MB, with a checked ceiling of 6 MB. The
+sdist retains the small data, tests with their unchanged fixtures, and docs.
+
+Table II, Figure 1 and all PPP regressions run from the wheel alone. Table I
+and the direct no-interference routes require explicit fetch_banks(8, 64).
+The common bank is also needed by local thermal-bank generation. Dry-run
+plans now report that missing shared input explicitly, with zero local
+preparation cost; they still perform no calculation or writes.
+
+The remote_banks marker covers the cases that need these files, including
+reference fixtures. Test sources are verified before use and independently
+copied into redirected caches. Missing files skip only these marked cases;
+CERTOUTAGE_REQUIRE_BANKS=1 rejects missing files and any marked skip. CI
+runs both wheel-only offline tests and the full bank-dependent suite with
+an Actions cache. Existing real-network and local-deposit opt-ins remain
+explicit. Release checks cover both archives, the size ceiling, corrupt
+sources, cache redirection and incorrect marking of Table II.

@@ -2,8 +2,9 @@
 
 Normal queries need neither the network nor the archive. The generators
 below are separate local tools; they publish nothing and submit no job. The
-shipped package keeps the original banks and their manifest. A regeneration
-never replaces these files automatically.
+shipped package keeps the small banks and the unchanged manifest pins. The
+five large gain/common banks are fetched separately. A regeneration never
+replaces these files automatically.
 
 ## PPP and Gamma: included generator
 
@@ -84,7 +85,12 @@ different version.
 ## Ported gain generator
 
 The internal pure generator needs python-flint and NumPy, without SciPy or
-access to the archive. The CLI owns all writes and requires a new or empty
+access to the archive. Before `--signal` or `--points`, install the pinned
+common bank explicitly: `fetch_banks(20)` retrieves `commun.npz` only, or
+`fetch_banks(8, 64)` installs all five large reference banks. Supply
+`directory="/path/to/deposit"` for offline installation. The CLI resolves
+that bank through the verified cache; it does not expect it in the source
+tree and never downloads it implicitly. The CLI owns all writes and requires a new or empty
 output directory. Its RSS accounting uses Unix `resource.getrusage` (Linux
 and macOS); the pure generators do not depend on this module. Production uses M=2^19 and 160-bit Arb arithmetic; the
 private Python `power` argument (10 through 19) is only for reduced-grid
@@ -184,7 +190,7 @@ installs the precomputed set from a configured location or a local deposit,
 verifying every file against digests pinned in the package.
 
 The descriptor names the complete dependency closure for the current
-adapters, with the existing `commun.npz` as a shared input:
+adapters, with the separately fetched `commun.npz` as a shared input:
 
 | Gain | m | N | Banks to generate | Functions / status |
 |---|---|---|---|---|

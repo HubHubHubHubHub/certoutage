@@ -2,12 +2,24 @@
 
 ## Unreleased
 
+- Remove the five large gain/common banks from the source tree, wheel and
+  sdist; retain their pins and retrieve them explicitly with `fetch_banks(8, 64)`.
+  The wheel is about 5.24 MB (at most 6 MB); Table II and all PPP regressions
+  work offline from the wheel alone. No numerical code or contract changes.
+- `prepare` refuses before any generation when the common input bank is not
+  installed, and names `fetch_banks(N)` (or `fetch=True`); it no longer
+  fails only after the useful-gain calculation.
+- Test wheel-only and fetched-bank configurations in CI, with verified test
+  sources, an Actions bank cache, the `remote_banks` marker and a required-bank
+  mode that rejects missing banks or silent skips. Keep tests, fixtures and
+  documentation in the sdist.
+
 - Add explicit `fetch_banks` and `BankDownloadError`, with pinned SHA-256 and
   byte counts, bounded HTTPS/loopback transfers, validated tar members and
   offline directory installation. Mirrors: the Zenodo data record
   10.5281/zenodo.24630633, then the GitHub release `bankset-2026-11-28`.
-- Enable verified `fetched` copies of the five large embedded banks, preserving
-  receipts, notes and numerical contracts; keep every bank in the wheel.
+- Enable verified `fetched` copies of the five large gain/common banks, preserving
+  receipts, notes and numerical contracts under the unchanged manifest pins.
 - Add opt-in `prepare(..., fetch=True)`, readiness postconditions, existing-bank
   preservation and transfer estimates in missing-bank errors. Queries never fetch.
 
