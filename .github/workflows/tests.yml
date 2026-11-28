@@ -52,7 +52,7 @@ jobs:
         run: python -m pip check
       - name: Restore banks
         id: banks
-        uses: actions/cache@v7
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/certoutage-banks
           key: banks-${{ runner.os }}-${{ hashFiles('src/certoutage/data/BANK_SET.json', 'src/certoutage/data/MANIFEST.json') }}
@@ -94,7 +94,7 @@ jobs:
         run: python -m pip check
       - name: Restore banks
         id: banks
-        uses: actions/cache@v7
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/certoutage-banks
           key: banks-${{ runner.os }}-${{ hashFiles('src/certoutage/data/BANK_SET.json', 'src/certoutage/data/MANIFEST.json') }}
