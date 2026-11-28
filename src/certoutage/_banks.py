@@ -196,10 +196,11 @@ def _read_fetched(name: str) -> bytes:
         content = path.read_bytes()
     except (FileNotFoundError, NotADirectoryError) as error:
         match = re.search(r"_N(\d+)", name)
-        size = match.group(1) if match else "N"
+        # A bank without a size (commun.npz) is shared: any supported N fetches it.
+        call = (f"certoutage.fetch_banks({match.group(1)})" if match else
+                "certoutage.fetch_banks(N) for the size N you need (it is shared by every size)")
         raise BankNotAvailable(
-            f"Bank {name} is absent from the package and {path.parent}; "
-            f"call certoutage.fetch_banks({size})"
+            f"Bank {name} is absent from the package and {path.parent}; call {call}"
         ) from error
     except IsADirectoryError as error:
         raise IntegrityError(f"Fetched bank is a directory: {path}") from error

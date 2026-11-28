@@ -88,6 +88,34 @@ def test_model_domain_and_pure_construction(monkeypatch):
             co.Model(N=N)
 
 
+@pytest.mark.parametrize("m,gain", [(1, "exact"), (2, "eq3"), (1, "chernoff")])
+def test_absent_pinned_input_refuses_before_generation(monkeypatch, m, gain):
+    # commun.npz is withheld from the package and absent from the isolated cache,
+    # in both test configurations: prepare must refuse before any calculation.
+    for module, names in ((gen, ("gain_arrays", "signal_arrays", "nakagami_signal_arrays", "chernoff_signal_arrays")),
+                          (ch, ("chernoff_arrays",))):
+        for name in names:
+            monkeypatch.setattr(module, name, forbidden)
+    monkeypatch.setattr(_banks, "_atomic_write", forbidden)
+    with _banks._withhold_embedded("commun.npz"):
+        plan = co.prepare(co.Model(N=21, m=m), gain=gain, dry_run=True)
+        assert [r.origin for r in plan if r.logical == "commun.npz"] == ["missing"]
+        start = perf_counter()
+        with pytest.raises(co.BankNotAvailable) as error:
+            co.prepare(co.Model(N=21, m=m), gain=gain)
+        assert perf_counter() - start < 1
+    message = str(error.value)
+    assert "commun.npz" in message and "never calculated locally" in message
+    assert "certoutage.fetch_banks(21)" in message and "MB download" in message and "fetch=True" in message
+    assert not _banks.cache_dir().exists()
+
+
+def test_shared_bank_refusal_names_any_size():
+    with _banks._withhold_embedded("commun.npz"):
+        with pytest.raises(co.BankNotAvailable, match=r"fetch_banks\(N\) for the size N you need"):
+            _banks.arrays("commun.npz")
+
+
 @pytest.mark.parametrize("m,gain", [(1, "exact"), (2, "exact"), (1, "chernoff")])
 @pytest.mark.parametrize("query", ["outage", "floor", "required", "compare", "largest"])
 def test_missing_banks_refuse_before_any_calculation(monkeypatch, m, gain, query):
@@ -116,9 +144,9 @@ def test_dry_run_is_an_immutable_ordered_plan(monkeypatch):
     monkeypatch.setattr(gen, "gain_arrays", forbidden)
     monkeypatch.setattr(_banks, "_atomic_write", forbidden)
     plan = co.prepare(co.Model(N=21), gain="chernoff", dry_run=True)
-    assert [r.logical for r in plan] == ["m1_N21.npz", "SIG_21.npz", "C_N21.npz", "SIG_C_21.npz"]
+    assert [r.logical for r in plan] == ["m1_N21.npz", "SIG_21.npz", "C_N21.npz", "SIG_C_21.npz", "commun.npz"]
     assert all(r.origin == "missing" and r.sha256 is None and r.bytes is None for r in plan)
-    assert [r.estimated_seconds for r in plan] == [(24., 24.), (370., 950.), (3., 11.), (130., 260.)]
+    assert [r.estimated_seconds for r in plan] == [(24., 24.), (370., 950.), (3., 11.), (130., 260.), (0., 0.)]
     assert plan[0].stored_name and plan[1].stored_name is None
     with pytest.raises(FrozenInstanceError):
         plan[0].origin = "generated"
@@ -126,6 +154,7 @@ def test_dry_run_is_an_immutable_ordered_plan(monkeypatch):
 
 
 @pytest.mark.parametrize("m,gain", [(1, "exact"), (2, "eq3"), (3, "exact"), (1, "chernoff")])
+@pytest.mark.remote_banks
 def test_prepare_verified_idempotent_and_usable(fast_generators, monkeypatch, m, gain):
     model = co.Model(N=21, m=m)
     result = co.prepare(model, gain=gain)
@@ -157,10 +186,11 @@ def test_prepare_verified_idempotent_and_usable(fast_generators, monkeypatch, m,
     assert 0 <= result.lower <= result.upper <= 1
     assert any(name.startswith("SIG_") for name, _ in result.contract.banks)
     assert 0 <= co.largest_interferer_bound(model, 1).lower <= 1
-    assert {p.parent for p in _banks.cache_dir().rglob("*") if p.is_file()} == {_banks.cache_dir() / "generated"}
+    assert {p.parent for p in _banks.cache_dir().rglob("*") if p.is_file()} == {_banks.cache_dir() / "generated", _banks.cache_dir() / "fetched"}
 
 
 @pytest.mark.parametrize("N,expected", [(8, ["SIG_C_8.npz"]), (12, ["C_N12.npz", "SIG_C_12.npz"])])
+@pytest.mark.remote_banks
 def test_embedded_inputs_take_priority(fast_generators, N, expected):
     rows = co.prepare(co.Model(N=N), gain="chernoff")
     assert [r.logical for r in rows if r.origin == "generated"] == expected
@@ -178,6 +208,7 @@ def test_embedded_prepare_never_consults_cache(monkeypatch):
     assert rows[0].origin == "embedded"
 
 
+@pytest.mark.remote_banks
 def test_thermal_identity_is_canonical_and_depends_on_inputs(fast_generators, monkeypatch, tmp_path):
     co.prepare(co.Model(N=21, m=2))
     def name(ratio):
@@ -216,6 +247,7 @@ def _rewrite(row, transform):
 
 
 @pytest.mark.parametrize("damage", ["bytes", "shape", "key", "dtype", "bounds", "descriptor"])
+@pytest.mark.remote_banks
 def test_corrupt_signal_is_never_regenerated(fast_generators, monkeypatch, damage):
     model = co.Model(N=21, m=2)
     row = co.prepare(model)[-1]
@@ -236,6 +268,7 @@ def test_corrupt_signal_is_never_regenerated(fast_generators, monkeypatch, damag
 
 
 @pytest.mark.parametrize("key", ["N", "m", "B"])
+@pytest.mark.remote_banks
 def test_gain_identity_scalars_are_checked(fast_generators, key):
     row = co.prepare(co.Model(N=21, m=2))[0]
     _rewrite(row, lambda d: d.update({key: np.array(22, dtype=np.int64)}))
@@ -243,6 +276,7 @@ def test_gain_identity_scalars_are_checked(fast_generators, key):
         _banks.arrays(row.logical)
 
 
+@pytest.mark.remote_banks
 def test_lost_input_makes_signal_unready_then_reuses_it(fast_generators, monkeypatch):
     model = co.Model(N=21, m=2)
     rows = co.prepare(model)
@@ -256,6 +290,7 @@ def test_lost_input_makes_signal_unready_then_reuses_it(fast_generators, monkeyp
     assert restored[1].stored_name == rows[1].stored_name
 
 
+@pytest.mark.remote_banks
 def test_routing_is_independent_of_cached_gain(fast_generators, monkeypatch):
     model = co.Model(N=21, m=2, lam=0)
     co.prepare(model)
@@ -265,6 +300,7 @@ def test_routing_is_independent_of_cached_gain(fast_generators, monkeypatch):
     assert prep._direct(co.Model(N=8, lam=0))
 
 
+@pytest.mark.remote_banks
 def test_embedded_direct_answers_ignore_generated_store(fast_generators):
     model = co.Model(N=8, lam=0)
     before = co.outage_enclosure(model, 1, 20)
@@ -277,6 +313,7 @@ def test_embedded_direct_answers_ignore_generated_store(fast_generators):
 
 
 @pytest.mark.parametrize("fail", [False, True])
+@pytest.mark.remote_banks  # Both cases reach generation, which needs commun.npz.
 def test_arithmetic_context_restored(fast_generators, monkeypatch, fail):
     prec, threads = ctx.prec, ctx.threads
     try:
@@ -306,6 +343,7 @@ def test_validation_matches_scope():
 
 
 @pytest.mark.skipif(os.environ.get("CERTOUTAGE_SLOW_TESTS") != "1", reason="explicit slow generation control")
+@pytest.mark.remote_banks
 def test_forced_generation_reproduces_embedded_bank_and_answers():
     model = co.Model(N=8, m=3, lam=0)
     logical = "SIG_m3_N8.npz"
@@ -325,6 +363,7 @@ def test_forced_generation_reproduces_embedded_bank_and_answers():
 
 
 @pytest.mark.parametrize("m,gain", [(1, "exact"), (2, "eq3"), (1, "chernoff")])
+@pytest.mark.remote_banks
 def test_generated_contract_provenance(fast_generators, monkeypatch, m, gain):
     rows = co.prepare(co.Model(N=21, m=m), gain=gain)
     # A generated PPP environment must not hide useful-gain provenance.
@@ -346,6 +385,7 @@ def test_generated_contract_provenance(fast_generators, monkeypatch, m, gain):
         assert any("machine" in n and "noncertifying" in n for n in point.contract.notes)
 
 
+@pytest.mark.remote_banks
 def test_new_size_example_with_fast_generators(fast_generators, monkeypatch, capsys):
     import runpy
     import sys
@@ -364,12 +404,13 @@ def test_new_size_example_with_fast_generators(fast_generators, monkeypatch, cap
             assert case["largest_interferer"]["contract"]["source"] == "generated-banks"
 
 
+@pytest.mark.remote_banks
 def test_identity_reads_only_input_metadata(fast_generators, monkeypatch):
     co.prepare(co.Model(N=21, m=2))
     expected = prep._stored_name("SIG_m2_N21.npz")
     read = Path.read_bytes
     def metadata_only(path):
-        if path.suffix == ".npz":
+        if path.suffix == ".npz" and path.name != "commun.npz":
             raise AssertionError("Identity read an input bank instead of its descriptor")
         return read(path)
     monkeypatch.setattr(Path, "read_bytes", metadata_only)
@@ -383,6 +424,7 @@ def test_identity_reads_only_input_metadata(fast_generators, monkeypatch):
     ("SIG_C_21.npz", lambda d: d.update(chernoff=d["chernoff"][:, ::2])),
     ("C_N21.npz", lambda d: d.update(stride=np.array(4, dtype=np.int64))),
 ])
+@pytest.mark.remote_banks
 def test_all_generated_families_check_structure(fast_generators, logical, change):
     rows = co.prepare(co.Model(N=21), gain="chernoff")
     row = next(r for r in rows if r.logical == logical)
@@ -391,6 +433,7 @@ def test_all_generated_families_check_structure(fast_generators, logical, change
         _banks.arrays(logical)
 
 
+@pytest.mark.remote_banks
 def test_cached_prepare_checks_integrity_without_recomputation(fast_generators, monkeypatch):
     model = co.Model(N=21, m=2)
     row = co.prepare(model)[-1]
@@ -400,6 +443,7 @@ def test_cached_prepare_checks_integrity_without_recomputation(fast_generators, 
         co.prepare(model)
 
 
+@pytest.mark.remote_banks
 def test_malformed_thermal_identity_is_an_integrity_error(fast_generators):
     row = co.prepare(co.Model(N=21, m=2))[-1]
     meta = prep._metadata(row.logical)

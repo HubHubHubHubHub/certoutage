@@ -5,3 +5,8 @@ recursive-include tools *.py
 recursive-include tests *.py *.json *.csv
 recursive-include src/certoutage/data *.npz *.json
 recursive-include src/certoutage/notices *.txt
+exclude src/certoutage/data/m1_N8.npz
+exclude src/certoutage/data/m1_N64.npz
+exclude src/certoutage/data/m2_N8.npz
+exclude src/certoutage/data/m3_N8.npz
+exclude src/certoutage/data/commun.npz

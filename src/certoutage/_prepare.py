@@ -223,6 +223,16 @@ def prepare(model: Model, *, gain: Gain = "exact", dry_run: bool = False,
     plan = _plan(model, gain)
     if dry_run:
         return plan
+    # Pinned inputs (such as commun.npz) are never calculated: refuse before
+    # any generation starts, rather than after a long useful-gain calculation.
+    absent = [row.logical for row in plan if row.origin == "missing" and _banks._is_embedded(row.logical)]
+    if absent:
+        from ._fetch import _download_bytes
+        megabytes = _download_bytes(model.N) / 1_000_000
+        raise _banks.BankNotAvailable(
+            f"Pinned input banks not installed: {', '.join(absent)}. They are never calculated locally. "
+            f"Call certoutage.fetch_banks({model.N}) (about {megabytes:.2f} MB download), "
+            f"or prepare(..., fetch=True).")
     result = []
     with rt.arithmetic(160):
         for planned in plan:

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Generate gain and optional signal banks in a new or empty directory."""
+"""Generate gain and optional signal banks in a new or empty directory.
+
+Before --signal or --points, explicitly obtain the pinned commun.npz with
+certoutage.fetch_banks(20), or fetch_banks(8, 64) for all five large banks.
+Use directory= for an offline deposit. The common bank resolves through the
+verified fetched cache; it is absent from the source tree and distributions.
+"""
 from __future__ import annotations
 
 import argparse

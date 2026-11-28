@@ -29,8 +29,10 @@ def isolated_store(monkeypatch, tmp_path):
 
 
 @pytest.fixture(scope="module")
-def banks():
-    return {name: _banks.arrays(name) for name in ("m1_N8.npz", "m1_N64.npz", "commun.npz", "SIG_8.npz")}
+def banks(reference_bank_cache):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("CERTOUTAGE_CACHE_DIR", str(reference_bank_cache))
+        return {name: _banks.arrays(name) for name in ("m1_N8.npz", "m1_N64.npz", "commun.npz", "SIG_8.npz")}
 
 
 @pytest.fixture(scope="module")
@@ -78,6 +80,7 @@ def test_kernel_remainder_guards():
 
 
 @pytest.mark.parametrize("N,power", [(8, 12), (64, 14)])
+@pytest.mark.remote_banks(copy=False)
 def test_embedded_gain_overlap(banks, reduced, N, power):
     actual, reference = reduced[N], banks[f"m1_N{N}.npz"]
     assert list(actual) == ["N", "B", "exact_lo", "exact_hi", "gauss_lo", "gauss_hi"]
@@ -163,6 +166,7 @@ def test_laplace_at_zero_and_derivative():
         assert derivative.rad() < arb('1e-17')
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_signal_raw_matches_embedded(banks, raw):
     indices = raw["indices"]
     for method in ("exact", "gauss", "levels"):
@@ -177,6 +181,7 @@ def test_signal_raw_matches_embedded(banks, raw):
                    for a,b in (raw[m][:, k] for m in ("exact", "gauss")))
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_signal_dispatch_at_forty(monkeypatch, banks):
     # The final binary64 values can conceal the different summation route.
     # Record actual dot calls at 39.5 and 40, while checking their results.
@@ -204,6 +209,7 @@ def _parts(raw, groups):
                  **{name: raw[name][..., group] for name in ("exact", "gauss", "levels")}) for group in groups]
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_signal_partition_bytes(banks):
     indices = list(range(13300, 13340))
     left = gen.signal_points(banks["m1_N8.npz"], banks["commun.npz"], indices[:20])
@@ -237,6 +243,7 @@ def test_finish_signal_coverage_and_tightening():
         gen.finish_signal(_parts(data, [[0,1,2,3]]), _size=4)
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_generators_are_pure_and_restore_context(monkeypatch, tmp_path, banks):
     monkeypatch.chdir(tmp_path)
     home_cache = Path.home()/".cache/certoutage"
@@ -264,6 +271,7 @@ def test_generators_are_pure_and_restore_context(monkeypatch, tmp_path, banks):
     assert (sorted(home_cache.rglob("*")) if home_cache.exists() else None) == before_cache
 
 
+@pytest.mark.remote_banks
 def test_vendor_constructors_are_unreachable(monkeypatch, banks):
     def refuse(*args, **kwargs):
         raise AssertionError("File-reading thermal constructor reached")
@@ -373,6 +381,7 @@ def _same_levels(actual, expected):
         assert [(x.mid(),x.rad()) for x in a] == [(x.mid(),x.rad()) for x in b]
 
 
+@pytest.mark.remote_banks
 def test_thermal_default_preserves_bytes(banks):
     common = banks["commun.npz"]
     with rt.arithmetic(160):
@@ -386,6 +395,7 @@ def test_thermal_default_preserves_bytes(banks):
 
 
 @pytest.mark.parametrize("kappa", [Fraction(7,3),Fraction(5,2),Fraction(1,3)])
+@pytest.mark.remote_banks(copy=False)
 def test_thermal_cells_enclose_exact_extrema(banks,kappa):
     common = banks["commun.npz"]
     with rt.arithmetic(160):
@@ -410,6 +420,7 @@ def test_thermal_cells_enclose_exact_extrema(banks,kappa):
 
 
 @pytest.mark.parametrize("kappa", [Fraction(12),Fraction(25,2),Fraction(20)])
+@pytest.mark.remote_banks(copy=False)
 def test_thermal_outside_shift_preserves_bytes(banks,kappa):
     common=banks["commun.npz"]
     with rt.arithmetic(160):
@@ -433,6 +444,7 @@ def test_thermal_amplitude_default_bytes():
 
 
 @pytest.mark.parametrize("kappa", [10,10.0,"10",True,Fraction(-1)])
+@pytest.mark.remote_banks(copy=False)
 def test_kappa_requires_exact_nonnegative_fraction(banks,kappa):
     common=banks["commun.npz"]
     with pytest.raises(ValueError,match="Fraction"):

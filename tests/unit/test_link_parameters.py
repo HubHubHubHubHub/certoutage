@@ -48,7 +48,7 @@ def test_defaults_are_the_letter():
     ({"convention": "C-INR"}, 1, "PPP", 0),
     ({"convention": "C-INR"}, 2, "mean", 10),
     ({}, 1, "Gamma", 5), ({}, 2, "PPP", 20),
-    ({"N": 8, "lam": 0}, 1, "none", 12),
+    pytest.param({"N": 8, "lam": 0}, 1, "none", 12, marks=pytest.mark.remote_banks),
 ])
 def test_explicit_defaults_preserve_hex(settings, user, kind, db):
     implicit = Model(**settings)
@@ -143,6 +143,7 @@ def test_infeasible_is_analytic_one(convention, user, kind):
     assert required_snr(model, user, "0.1", gain="chernoff", interference=kind).status == "inconclusive"
 
 
+@pytest.mark.remote_banks
 def test_infeasible_precedes_direct_zero_gain_and_inr_limit():
     model = Model(N=8, lam=0, d1="inf", d2="inf", g=0, convention="C-INR")
     for user in (1, 2):
@@ -161,7 +162,7 @@ def test_inr_scaling_overlaps_with_nondyadic_ratio(kind):
 
 
 @pytest.mark.parametrize("settings,kind", [({}, "PPP"), ({}, "Gamma"), ({}, "mean"),
-                                        ({"N": 8, "lam": 0}, "none")])
+                                        pytest.param({"N": 8, "lam": 0}, "none", marks=pytest.mark.remote_banks)])
 def test_user_selects_only_d_in_bank_and_direct_routes(settings, kind):
     model = Model(**settings)
     for convention in ("C-TX", "C-INR"):
@@ -210,7 +211,7 @@ def test_link_and_gain_monotonicity():
 
 
 @pytest.mark.parametrize("convention", ["C-TX", "C-INR"])
-@pytest.mark.parametrize("N", [24, 8])
+@pytest.mark.parametrize("N", [24, pytest.param(8, marks=pytest.mark.remote_banks)])
 def test_zero_gain_is_exactly_no_interference(convention, N):
     model = Model(N=N, convention=convention, g=0, d1=40)
     for user in (1, 2):
@@ -272,6 +273,7 @@ def test_largest_grid_retains_only_exact_products():
 
 @pytest.mark.parametrize("N,m", [(8, 1), (64, 1), (8, 2)])
 @pytest.mark.parametrize("d", [40, 500])
+@pytest.mark.remote_banks
 def test_direct_arbitrary_link_overlaps_bank(N, m, d):
     model = Model(N=N, m=m, d1=d)
     direct = outage_enclosure(model, 1, 10, interference="none")
@@ -282,6 +284,7 @@ def test_direct_arbitrary_link_overlaps_bank(N, m, d):
     assert max(direct.lower, bank["lower"]) <= min(direct.upper, bank["upper"])
 
 
+@pytest.mark.remote_banks
 def test_thermal_cache_is_independent_of_link():
     ds = ("40", "80/3", "40", "500", "40", "160")
     warm = [_hex(outage_enclosure(Model(N=8, d1=d), 1, 10, interference="none")) for d in ds]

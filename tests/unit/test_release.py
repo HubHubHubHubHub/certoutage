@@ -63,15 +63,26 @@ def test_extraction_inventory_matches_the_files():
     def digest(relative):
         return hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
 
+    removed = {"src/certoutage/data/" + name for name in
+               ("m1_N8.npz", "m1_N64.npz", "m2_N8.npz", "m3_N8.npz", "commun.npz")}
+
     seen = 0
     for entry in entries:
         post = entry.get("post_release_sha256", {})
         for relative, recorded in post.items():
-            assert recorded == digest(relative), f"stale post-release digest for {relative}"
+            if relative in removed:
+                assert recorded is None and not (ROOT / relative).exists()
+                assert entry["destination_sha256"] == _banks.manifest()[Path(relative).name]["sha256"]
+            else:
+                assert recorded == digest(relative), f"stale post-release digest for {relative}"
             assert entry.get("post_release_change"), relative
             seen += 1
         for relative in [d.strip() for d in (entry.get("destination") or "").split(";") if d.strip()]:
             if relative in post or not entry.get("destination_sha256"):
+                continue
+            if relative in removed:
+                assert not (ROOT / relative).exists()
+                assert entry["destination_sha256"] == _banks.manifest()[Path(relative).name]["sha256"]
                 continue
             assert digest(relative) == entry["destination_sha256"], (
                 f"{relative} differs from 0.1.0 but carries no post_release_sha256")

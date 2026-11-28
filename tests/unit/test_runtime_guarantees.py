@@ -66,6 +66,7 @@ def _query_everything():
     largest_interferer_bound(Model(N=20, lam=1), 1)
 
 
+@pytest.mark.remote_banks
 def test_queries_make_no_network_access(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("network access attempted")
@@ -77,6 +78,7 @@ def test_queries_make_no_network_access(monkeypatch):
     clear_cache()
 
 
+@pytest.mark.remote_banks
 def test_queries_write_no_file(monkeypatch, tmp_path):
     import builtins
     original_open = builtins.open

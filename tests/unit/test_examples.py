@@ -55,7 +55,7 @@ def test_new_size_plan(capsys, monkeypatch):
     result = json.loads(capsys.readouterr().out)
     assert result["plan_only"] and result["prepared"] == []
     assert result["estimated_seconds"] == [75, 75]
-    assert [r["logical"] for r in result["plan"]] == ["m2_N21.npz", "SIG_m2_N21.npz"]
+    assert [r["logical"] for r in result["plan"]] == ["m2_N21.npz", "SIG_m2_N21.npz", "commun.npz"]
     assert all(r["origin"] == "missing" for r in result["plan"])
     assert "one CPU core" in result["expected_cost"]
     assert not _banks.cache_dir().exists()

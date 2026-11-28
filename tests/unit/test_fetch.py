@@ -84,7 +84,7 @@ def _tar_bytes(contents, changes=None):
 
 
 @pytest.fixture(scope='session')
-def synthetic(tmp_path_factory):
+def synthetic(tmp_path_factory, reference_bank_cache):
     """Production-shaped trivial bounds; compressed fixtures stay below 30 KB."""
     directory = tmp_path_factory.mktemp('bank_deposit')
     index = {'archives': [], 'embedded': fetch.bank_set()['embedded']}
@@ -92,6 +92,7 @@ def synthetic(tmp_path_factory):
     metadata = prep._metadata
     known = {}
     with pytest.MonkeyPatch.context() as patch:
+        patch.setenv('CERTOUTAGE_CACHE_DIR', str(reference_bank_cache))
         patch.setattr(prep, '_metadata', lambda name: known[name] if name in known else metadata(name))
         for N in (8, 12, 21, 64):
             wanted = {b['logical'] for a in fetch.bank_set()['archives'] if a['N'] == N for b in a['banks']}
@@ -122,7 +123,7 @@ def synthetic(tmp_path_factory):
                                           uncompressed_tar_bytes=size, banks=banks))
             by_size[N] = contents
     for name in fetch._LARGE_BANKS:
-        (directory / name).write_bytes(_banks.verified_bytes(name))
+        (directory / name).write_bytes((reference_bank_cache / 'fetched' / name).read_bytes())
     return directory, index, by_size
 
 
@@ -279,7 +280,7 @@ def test_default_mirrors_in_order_without_url(monkeypatch):
     monkeypatch.setattr(fetch, '_opener', Refusing)
     with pytest.raises(co.BankDownloadError, match='All bank locations failed') as error:
         co.fetch_banks(21)
-    archive = next(a['file'] for a in fetch.bank_set()['archives'] if a['N'] == 21)
+    archive = 'commun.npz'  # The common input is now the first missing file.
     assert seen == [base.replace('{file}', archive) for base in fetch.MIRRORS]
     assert all(url in str(error.value) for url in seen)
     _no_partial_install()
@@ -313,6 +314,7 @@ def test_argument_validation(args, kwargs):
     assert not _banks.cache_dir().exists()
 
 
+@pytest.mark.remote_banks
 def test_http_success_and_short_circuit(server, deposit, monkeypatch):
     base, state = server
     _disable_generators(monkeypatch)
@@ -320,13 +322,13 @@ def test_http_success_and_short_circuit(server, deposit, monkeypatch):
     assert len(state['requests']) == 1
     assert len(rows) == 9 and len({r.logical for r in rows}) == 9
     assert all(row.estimated_seconds is None and row.seconds > 0 for row in rows)
-    assert {r.origin for r in rows} == {'fetched', 'embedded'}
+    assert {r.origin for r in rows} == {'fetched', 'cached'}
     for name, data in deposit[2][21].items():
         assert (_banks.cache_dir() / name).read_bytes() == data
     before = {p: p.stat().st_mtime_ns for p in _banks.cache_dir().rglob('*') if p.is_file()}
     previous = state['bytes']
     repeated = co.fetch_banks(21, url=base + '/500')
-    assert {r.origin for r in repeated} == {'cached', 'embedded'}
+    assert {r.origin for r in repeated} == {'cached'}
     assert state['bytes'] == previous and len(state['requests']) == 1
     assert before == {p: p.stat().st_mtime_ns for p in before}
     _ready(21)
@@ -339,6 +341,7 @@ def test_http_success_and_short_circuit(server, deposit, monkeypatch):
     assert not list(_banks.cache_dir().rglob('*.part'))
 
 
+@pytest.mark.remote_banks
 def test_directory_offline_and_order(deposit, monkeypatch):
     monkeypatch.setenv('CERTOUTAGE_OFFLINE', '1')
     for name in ('socket', 'create_connection', 'getaddrinfo'):
@@ -354,6 +357,7 @@ def test_directory_offline_and_order(deposit, monkeypatch):
 
 
 @pytest.mark.parametrize('mode', ['404', '500', 'slow', 'redirect', 'unsafe', 'incomplete', 'chain6'])
+@pytest.mark.remote_banks
 def test_transport_failure_is_named_and_clean(server, mode, monkeypatch):
     base, state = server
     resolve = socket.getaddrinfo
@@ -379,6 +383,7 @@ def test_refused_connection():
     _no_partial_install()
 
 
+@pytest.mark.remote_banks
 def test_transport_retries_mirror_and_priority(server, monkeypatch):
     base, state = server
     monkeypatch.setattr(fetch, 'MIRRORS', (base + '/500', base + '/good'))
@@ -392,6 +397,7 @@ def test_transport_retries_mirror_and_priority(server, monkeypatch):
     assert state['requests'][-1].startswith('/404/')
 
 
+@pytest.mark.remote_banks
 def test_five_redirects_allowed(server):
     base, state = server
     co.fetch_banks(12, url=base + '/chain5')
@@ -399,6 +405,7 @@ def test_five_redirects_allowed(server):
 
 
 @pytest.mark.parametrize('mode', ['truncated', 'altered', 'oversized', 'large-header'])
+@pytest.mark.remote_banks
 def test_integrity_failure_never_tries_next_mirror(server, monkeypatch, mode):
     base, state = server
     monkeypatch.setattr(fetch, 'MIRRORS', (base + '/' + mode, base + '/good'))
@@ -410,6 +417,7 @@ def test_integrity_failure_never_tries_next_mirror(server, monkeypatch, mode):
 
 @pytest.mark.parametrize('damage', ['parent', 'absolute', 'backslash', 'symlink', 'hardlink', 'directory',
                                    'fifo', 'device', 'extra', 'missing', 'duplicate', 'digest', 'size', 'unreadable'])
+@pytest.mark.remote_banks
 def test_forged_pinned_archive_rejected(deposit, monkeypatch, tmp_path, damage):
     directory, index, by_size = deposit
     pin = next(a for a in index['archives'] if a['N'] == 12)
@@ -449,6 +457,7 @@ def test_forged_pinned_archive_rejected(deposit, monkeypatch, tmp_path, damage):
     assert not (tmp_path / 'outside').exists()
 
 
+@pytest.mark.remote_banks
 def test_archive_digest_itself_is_checked(deposit, monkeypatch):
     directory, index, _ = deposit
     next(a for a in index['archives'] if a['N'] == 12)['sha256'] = '0' * 64
@@ -458,6 +467,7 @@ def test_archive_digest_itself_is_checked(deposit, monkeypatch):
     _no_partial_install()
 
 
+@pytest.mark.remote_banks
 def test_all_members_checked_before_any_write(deposit, monkeypatch):
     directory, index, _ = deposit
     next(a for a in index['archives'] if a['N'] == 12)['banks'][-1]['descriptor_sha256'] = 'f' * 64
@@ -468,6 +478,7 @@ def test_all_members_checked_before_any_write(deposit, monkeypatch):
     _no_partial_install()
 
 
+@pytest.mark.remote_banks
 def test_missing_lzma_is_named(deposit, monkeypatch):
     monkeypatch.setitem(sys.modules, 'lzma', None)
     with pytest.raises(co.BankDownloadError, match='lzma'):
@@ -475,6 +486,7 @@ def test_missing_lzma_is_named(deposit, monkeypatch):
     _no_partial_install()
 
 
+@pytest.mark.remote_banks
 def test_interrupted_stream_cleans_part(deposit, monkeypatch):
     def interrupt(source, target, pin, location, declared):
         target.write(b'partial')
@@ -496,6 +508,7 @@ def _install_one(deposit, N=12):
     return target
 
 
+@pytest.mark.remote_banks
 def test_existing_valid_different_bank_is_preserved(deposit):
     path = _install_one(deposit)
     data = {k: v.copy() for k, v in _banks.arrays(path.name).items()}
@@ -514,6 +527,7 @@ def test_existing_valid_different_bank_is_preserved(deposit):
 
 
 @pytest.mark.parametrize('damage', ['bank', 'descriptor'])
+@pytest.mark.remote_banks(copy=False)
 def test_existing_corruption_is_never_repaired(deposit, damage):
     path = _install_one(deposit)
     (path if damage == 'bank' else path.with_suffix('.json')).write_bytes(b'broken')
@@ -526,6 +540,7 @@ def test_existing_corruption_is_never_repaired(deposit, damage):
 
 
 @pytest.mark.parametrize('remaining', ['bank', 'descriptor'])
+@pytest.mark.remote_banks
 def test_incomplete_pair_is_completed(deposit, remaining):
     path = _install_one(deposit)
     (path.with_suffix('.json') if remaining == 'bank' else path).unlink()
@@ -545,7 +560,14 @@ def _embedded_queries():
     return result
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_fetched_copies_preserve_every_contract(deposit, monkeypatch):
+    root = _banks.files('certoutage')
+    class ReferenceResources:
+        def joinpath(self, *parts):
+            name = Path(*parts).name
+            return deposit[0] / name if name in fetch._LARGE_BANKS else root.joinpath(*parts)
+    monkeypatch.setattr(_banks, 'files', lambda _: ReferenceResources())
     before = _embedded_queries()
     _disable_generators(monkeypatch)
     with _banks._withhold_embedded(*fetch._LARGE_BANKS):
@@ -566,6 +588,7 @@ def test_fetched_copies_preserve_every_contract(deposit, monkeypatch):
         assert all(r.origin == 'cached' for r in repeated)
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_fetched_tampering_is_checked_on_next_query(deposit):
     with _banks._withhold_embedded(*fetch._LARGE_BANKS):
         co.fetch_banks(8, directory=deposit[0])
@@ -577,14 +600,16 @@ def test_fetched_tampering_is_checked_on_next_query(deposit):
         assert path.read_bytes() == b'corrupt'
 
 
-def test_package_files_take_priority_over_fetched(deposit):
+def test_package_files_take_priority_over_fetched():
     directory = _banks.cache_dir() / 'fetched'
     directory.mkdir(parents=True)
-    (directory / 'm1_N8.npz').write_bytes(b'corrupt')
-    assert _banks._resolve('m1_N8.npz')[1] == 'embedded'
-    assert prep._metadata('m1_N8.npz')['origin'] == 'embedded'
+    (directory / 'SIG_8.npz').write_bytes(b'corrupt')
+    assert _banks._resolve('SIG_8.npz')[1] == 'embedded'
+    assert prep._metadata('SIG_8.npz')['origin'] == 'embedded'
 
 
+
+@pytest.mark.remote_banks(copy=False)
 def test_actual_absent_resource_uses_fetched(deposit, monkeypatch, tmp_path):
     root = _banks.files('certoutage')
     class Resources:
@@ -619,6 +644,7 @@ def test_changed_index_is_rejected(monkeypatch, tmp_path):
     assert not _banks.cache_dir().exists()
 
 
+@pytest.mark.remote_banks
 def test_all_pinned_names_match_preparation_identities(monkeypatch):
     index = fetch.bank_set()
     known = {row['logical']: row for a in index['archives'] for row in a['banks']}
@@ -629,6 +655,7 @@ def test_all_pinned_names_match_preparation_identities(monkeypatch):
             assert prep._stored_name(bank['logical']) == bank['stored_name']
 
 
+@pytest.mark.remote_banks
 def test_prepare_fetch_is_explicit(server, monkeypatch):
     base, state = server
     monkeypatch.setenv('CERTOUTAGE_BANKS_URL', base + '/good')
@@ -641,6 +668,7 @@ def test_prepare_fetch_is_explicit(server, monkeypatch):
     _ready(12)
 
 
+@pytest.mark.remote_banks
 def test_prepare_fetch_error_never_starts_generation(server, monkeypatch):
     base, _ = server
     monkeypatch.setenv('CERTOUTAGE_BANKS_URL', base + '/500')
@@ -650,6 +678,7 @@ def test_prepare_fetch_error_never_starts_generation(server, monkeypatch):
     _no_partial_install()
 
 
+@pytest.mark.remote_banks
 def test_postcondition_is_enforced(deposit, monkeypatch):
     directory, index, _ = deposit
     index['archives'] = []
@@ -702,6 +731,7 @@ def test_real_published_mirrors(monkeypatch, withheld, mirror):
 
 
 @pytest.mark.parametrize('kind', [tarfile.SYMTYPE, tarfile.LNKTYPE], ids=['symlink', 'hardlink'])
+@pytest.mark.remote_banks
 def test_link_with_matching_target_bytes_is_rejected(deposit, monkeypatch, tmp_path, kind):
     directory, index, by_size = deposit
     pin = next(a for a in index['archives'] if a['N'] == 12)
@@ -734,6 +764,7 @@ def test_link_with_matching_target_bytes_is_rejected(deposit, monkeypatch, tmp_p
 
 
 
+@pytest.mark.remote_banks
 def test_directory_and_scheme_checks_need_no_socket_imports(deposit):
     code = r"""
 import json, socket, sys

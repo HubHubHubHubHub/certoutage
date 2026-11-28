@@ -5,7 +5,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "tests"
-ROW = re.compile(r"^\| (G\d\d) \| (.+?) \| (.+?) \| (.+?) \|$")
+ROW = re.compile(r"^\| (G\d{2,}) \| (.+?) \| (.+?) \| (.+?) \|$")
 
 
 def _rows():

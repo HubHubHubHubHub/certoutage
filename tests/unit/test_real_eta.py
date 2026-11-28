@@ -356,6 +356,7 @@ def test_ppp_domain_notes_and_legacy_contracts():
             assert not any("2F1" in n or "D_M" in n for n in result.contract.notes)
 
 
+@pytest.mark.remote_banks
 def test_domain_notes_only_when_a_ppp_inversion_contributes():
     numerics = Numerics(ppp_dft_power=12)
 

@@ -12,9 +12,15 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+# Two configurations of the same wheel. The "banks" jobs restore the five large
+# banks (fetched once per pinned bank set, then kept in the Actions cache) and
+# must not skip any test that needs them. The "offline" job uses the wheel alone.
+# Variables that name runner.temp are set on steps: the runner context is not
+# available in job-level env.
+
 jobs:
   test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    name: ${{ matrix.os }} / Python ${{ matrix.python }} / banks
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -34,19 +40,41 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      # Non-editable install: the tests import the installed package, not src/.
-      - name: Install
-        run: python -m pip install ".[test]"
+      # Non-editable install of the built wheel: the tests import the installed
+      # package, not src/.
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir wheelhouse .
+      - name: Check wheel
+        run: python tools/check_distribution.py wheelhouse
+      - name: Install wheel
+        run: python tools/install_test_wheel.py
       - name: Check dependencies
         run: python -m pip check
-      # Includes tests/regression/test_table_ii_example.py: Table II, bit for bit.
+      - name: Restore banks
+        id: banks
+        uses: actions/cache@v7
+        with:
+          path: ${{ runner.temp }}/certoutage-banks
+          key: banks-${{ runner.os }}-${{ hashFiles('src/certoutage/data/BANK_SET.json', 'src/certoutage/data/MANIFEST.json') }}
+      - name: Fetch missing banks
+        if: steps.banks.outputs.cache-hit != 'true'
+        env:
+          CERTOUTAGE_CACHE_DIR: ${{ runner.temp }}/certoutage-banks
+        run: python tools/fetch_test_banks.py
+      # Includes Table I, Table II and every PPP regression.
       - name: Test suite
+        env:
+          CERTOUTAGE_CACHE_DIR: ${{ runner.temp }}/certoutage-banks
+          CERTOUTAGE_TEST_BANKS: ${{ runner.temp }}/certoutage-banks/fetched
+          CERTOUTAGE_REQUIRE_BANKS: "1"
+          CERTOUTAGE_SLOW_TESTS: "1"
+          CERTOUTAGE_OFFLINE: "1"
         run: python -m pytest
 
   # The guards must hold when Python strips assert statements (python -O).
   # pytest still checks the asserts of the test modules, which it rewrites.
   optimized:
-    name: ubuntu-latest / Python 3.13 / python -O
+    name: ubuntu-latest / Python 3.13 / python -O / banks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -56,9 +84,57 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: pyproject.toml
-      - name: Install
-        run: python -m pip install ".[test]"
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir wheelhouse .
+      - name: Check wheel
+        run: python tools/check_distribution.py wheelhouse
+      - name: Install wheel
+        run: python tools/install_test_wheel.py
       - name: Check dependencies
         run: python -m pip check
+      - name: Restore banks
+        id: banks
+        uses: actions/cache@v7
+        with:
+          path: ${{ runner.temp }}/certoutage-banks
+          key: banks-${{ runner.os }}-${{ hashFiles('src/certoutage/data/BANK_SET.json', 'src/certoutage/data/MANIFEST.json') }}
+      - name: Fetch missing banks
+        if: steps.banks.outputs.cache-hit != 'true'
+        env:
+          CERTOUTAGE_CACHE_DIR: ${{ runner.temp }}/certoutage-banks
+        run: python tools/fetch_test_banks.py
       - name: Test suite under python -O
+        env:
+          CERTOUTAGE_CACHE_DIR: ${{ runner.temp }}/certoutage-banks
+          CERTOUTAGE_TEST_BANKS: ${{ runner.temp }}/certoutage-banks/fetched
+          CERTOUTAGE_REQUIRE_BANKS: "1"
+          CERTOUTAGE_SLOW_TESTS: "1"
+          CERTOUTAGE_OFFLINE: "1"
         run: python -O -m pytest
+
+  # The wheel alone, without network: Table II and every PPP regression run;
+  # tests marked remote_banks are skipped.
+  offline:
+    name: ubuntu-latest / Python 3.13 / wheel only / offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir wheelhouse .
+      - name: Check wheel
+        run: python tools/check_distribution.py wheelhouse
+      - name: Install wheel
+        run: python tools/install_test_wheel.py
+      - name: Check dependencies
+        run: python -m pip check
+      - name: Test suite
+        env:
+          CERTOUTAGE_CACHE_DIR: ${{ runner.temp }}/certoutage-empty
+          CERTOUTAGE_OFFLINE: "1"
+        run: python -m pytest

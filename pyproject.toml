@@ -48,7 +48,10 @@ where = ["src"]
 [tool.setuptools.package-data]
 certoutage = ["py.typed", "data/*.npz", "data/*.json", "notices/*.txt"]
 
+[tool.setuptools.exclude-package-data]
+certoutage = ["data/m1_N8.npz", "data/m1_N64.npz", "data/m2_N8.npz", "data/m3_N8.npz", "data/commun.npz"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/regression"]
 addopts = "-ra"
-
+markers = ["remote_banks: needs the five large banks, obtained with certoutage.fetch_banks(8, 64)"]

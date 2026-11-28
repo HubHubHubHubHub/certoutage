@@ -28,10 +28,12 @@ def isolated_store(monkeypatch, tmp_path):
 
 
 @pytest.fixture(scope="module")
-def banks():
-    return {name: _banks.arrays(name) for name in (
-        "m2_N8.npz", "m3_N8.npz", "SIG_m2_N8.npz", "SIG_m3_N8.npz", "commun.npz",
-        "C_N8.npz", "C_N64.npz")}
+def banks(reference_bank_cache):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("CERTOUTAGE_CACHE_DIR", str(reference_bank_cache))
+        return {name: _banks.arrays(name) for name in (
+            "m2_N8.npz", "m3_N8.npz", "SIG_m2_N8.npz", "SIG_m3_N8.npz", "commun.npz",
+            "C_N8.npz", "C_N64.npz")}
 
 
 @pytest.fixture(scope="module")
@@ -73,6 +75,7 @@ def test_nakagami_historical_bytes(reduced):
 
 
 @pytest.mark.parametrize("m", [2, 3])
+@pytest.mark.remote_banks(copy=False)
 def test_nakagami_embedded_overlap(banks, reduced, m):
     data, ref = reduced[m, 8, 12], banks[f"m{m}_N8.npz"]
     for method in ("exact", "gauss"):
@@ -190,6 +193,7 @@ def raw(banks):
                                       [0, 256, 512, 607, 624, 640, 680, 720, 800, 1024])
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_nakagami_signal_archive(banks, raw):
     for name in ('exact', 'gauss'):
         assert raw[name].tobytes() == banks['SIG_m2_N8.npz'][name][:, raw['indices']].tobytes()
@@ -205,6 +209,7 @@ def _parts(raw, groups, methods=('exact','gauss')):
                  **{name: raw[name][..., group] for name in (*methods, 'levels')}) for group in groups]
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_nakagami_partition_bytes(banks):
     args = banks['m2_N8.npz'], banks['commun.npz']
     full = gen.nakagami_signal_points(*args, [640,641,642,643])
@@ -240,6 +245,7 @@ from certoutage._vendor.nak_grouped import Grouped
 
 
 @pytest.mark.parametrize('N', [8, 64])
+@pytest.mark.remote_banks(copy=False)
 def test_chernoff_values_and_signs(banks, N):
     reference = banks[f'C_N{N}.npz']
     B, M = int(reference['B']), len(reference['chernoff_lo'])-1
@@ -297,6 +303,7 @@ def chernoff_full():
     return ch.chernoff_arrays(8)
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_chernoff_full_bank_overlap(banks, chernoff_full):
     actual,ref=chernoff_full,banks['C_N8.npz']
     assert list(actual)==['chernoff_lo','chernoff_hi','B','N','stride']
@@ -308,6 +315,7 @@ def test_chernoff_full_bank_overlap(banks, chernoff_full):
         assert np.max(np.abs(a[mask]-b[mask])/b[mask])<=1e-8
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_chernoff_signal_always_grouped(banks, monkeypatch):
     calls=[]
     original=Grouped.dot
@@ -345,6 +353,7 @@ def _tool(name):
     return module
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_chernoff_comparator_self_and_one_ulp(tmp_path,banks):
     tool=_tool('compare_gain_banks')
     source=tmp_path/'C_N8.npz';changed=tmp_path/'changed.npz'
@@ -374,6 +383,7 @@ def test_chernoff_contains_known_optimum():
         assert value.contains(exact)
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_comparator_entries_pure_and_restore_context(monkeypatch,tmp_path,banks):
     monkeypatch.chdir(tmp_path)
     cache=Path.home()/'.cache/certoutage'
@@ -439,6 +449,7 @@ def test_generation_scope_cartesian():
 
 
 @pytest.mark.parametrize('gain,m,N',[('exact',1,9),('eq3',2,21),('exact',3,63),('chernoff',1,21)])
+@pytest.mark.remote_banks(copy=False)
 def test_scope_named_functions_accept(gain,m,N,banks,monkeypatch):
     import importlib
     # Exercise each named array entry with a reduced DFT and an explicit
@@ -475,6 +486,7 @@ def test_rayleigh_reduced_historical_digest():
     assert {k: sha256(v.tobytes()).hexdigest() for k, v in actual.items()} == expected
 
 
+@pytest.mark.remote_banks(copy=False)
 def test_nakagami_signal_container_matches_archive(banks,tmp_path):
     import json
     tool=_tool('compare_gain_banks')
