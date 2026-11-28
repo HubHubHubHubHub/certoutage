@@ -1,4 +1,4 @@
-# Proofs for the general interface (0.3.0)
+# Proofs for the general interface (0.3.0, 0.4.0)
 
 **Status: provisional proof.** These proofs are stated as they are used by
 the package. They will become definitive after a formalization in Lean and
@@ -13,7 +13,8 @@ remainder R and the tail bound τ for every η > 2 (§ 3), the informative
 domain D_M (§ 4) and the cumulants of J (§ 5). § 6 says, statement by
 statement, which test checks it, whether the reference values of that test
 come from outside the package, and which statements have no test of their
-own.
+own. § 7 (0.4.0) states the useful-gain inversion for every N in [8, 64]:
+transform, frequency majorant, truncation remainder, tail, with its tests.
 
 ## 0. Setting and notation
 
@@ -427,3 +428,145 @@ numerical test checks finitely many cases; it does not replace the proof.
 the certificate at the nodes (beyond its parts above) and Proposition 4.6.
 End to end, the generated PPP envelopes are checked against L_J at three
 points (G20); this consistency check does not replace the analytic bounds.
+
+## 7. Useful-gain banks for every N in [8, 64] (0.4.0)
+
+The 0.4.0 generator (`src/certoutage/_generate_gain.py`, `_nakagami.py`)
+computes the useful-gain CDF for any integer N in [8, 64] with the inversion
+of the Letter (§ III-A, Eq. (gain-certificate)). The Letter states it for
+the eight archived sizes. This section states, for every N, what the bounds
+rest on; it uses the notation of § 3 where it can.
+
+**Setting.** m ∈ {1, 2, 3}, b = 2m. E and F are independent with law
+Gamma(m, 1/m), V = √(EF), with density f_V(a) = C_m a^(2m−1) K_0(ba),
+C_m = 4m^(2m)/Γ(m)² (for m = 1, f_V(a) = 4aK_0(2a)). G = V_1 + … + V_N
+(i.i.d. copies), F_N is its CDF and 𝓛_m(s) = E e^(−sV). The package uses
+B = B_N = N + 16⌈√N⌉ + 40 (computed as N + 16(isqrt(N − 1) + 1) + 40, equal
+for every N ≥ 1), c = 20/B, M = 2^19 = 2K, z_k = c + iω_k, ω_k = 2πk/B and
+v_k = 𝓛_m(z_k)^N/z_k. Branches of square roots and logarithms are principal.
+
+**Statement D1 (the transform formula on Re s > −b).** Let
+I_0(s) = log((s + w)/b)/w with w = √(s² − b²), I_1 = (sI_0 − 1)/(s² − b²) and
+I_(k+1) = ((2k + 1)sI_k − k²I_(k−1))/(s² − b²). For every s with
+Re s > −b and s ≠ b, the expression I_0(s) does not depend on the choice of
+the square root and equals ∫_0^∞ e^(−sa) K_0(ba) da; for s ≠ ±b, I_k(s) =
+∫_0^∞ a^k e^(−sa) K_0(ba) da, and 𝓛_m(s) = C_m I_(2m−1)(s) (`_nakagami.L`).
+For m = 1 this is the formula of `thermal_backend.L` with q = s/2.
+
+*Proof.* (1) Let u = (s + w)/b. Then (s + w)(s − w) = b², so
+(s − w)/b = 1/u. If u were real and ≤ 0, then s + w = −rb with r ≥ 0,
+s − w = −b/r, and s = −b(r + 1/r)/2 ≤ −b, which is excluded. So u is off the
+cut of log, log(1/u) = −log u, and replacing w by −w leaves I_0 unchanged.
+(2) I_0 is therefore an even function of w, hence a function of
+w² = s² − b², analytic on Re s > −b away from s = b, where log(1 + w/b)/w
+has the removable value 1/b. (3) For real s > b, I_0(s) = arccosh(s/b)/√(s²
+− b²) is the classical Laplace transform of K_0(ba). The integral is analytic
+on Re s > −b because K_0(ba) ≤ C e^(−ba)/√a for a ≥ 1 and K_0 is integrable
+at 0. The identity theorem extends the equality to the connected set
+{Re s > −b} ∖ {b}. (4) The relation for I_1 and the recurrence hold for real
+s > b (integrations by parts of the modified Bessel equation
+y'' + y'/a − b²y = 0 satisfied by y(a) = K_0(ba)), hence, both sides being
+analytic, wherever the right-hand sides are defined.
+(5) f_V = C_m a^(2m−1)K_0(ba) gives 𝓛_m = C_m I_(2m−1). ∎
+
+*Points used.* s = z_k with 0 < c ≤ 20/96 < 2 ≤ b, so z_k ≠ ±b; at k = 0,
+s = c is real in (−b, b) and s² − b² < 0 lies on the cut of the square root:
+by (1) the value does not depend on the side. s = −1 > −b, for the tail.
+The Chernoff comparator (`_chernoff.moments`) evaluates I_1, I_2, I_3 at
+real t and switches to a series near t = 2 = b; it is a comparator, not a
+bound of F_N.
+
+**Statement D2 (frequency majorant).** For c > 0 and t ≠ 0,
+|𝓛_m(c + it)| ≤ (V_m + c)/|t|, with
+V_m = 2m(2m − 1)Γ(m − ½)²/Γ(m)² (`variation(m)`; V_1 = 2π).
+
+*Proof.* f_V(0) = 0, f_V → 0 at infinity and ∫|f_V'| ≤ V_m (triangle
+inequality on f_V' = C_m[(2m − 1)a^(2m−2)K_0(ba) − b a^(2m−1)K_1(ba)], an
+integration by parts with zero boundary terms, and ∫_0^∞ a^(p−1)K_0(ba) da
+= 2^(p−2) b^(−p) Γ(p/2)² for p = 2m − 1). Then integrate
+∫ e^(−ita)(e^(−ca) f_V(a)) da by parts: |(e^(−ca)f_V)'| ≤ |f_V'| + c f_V and
+∫ f_V = 1. ∎ (In fact ∫|f_V'| = 2 max f_V, since f_V is unimodal; V_m
+exceeds it by a factor 3.37, 4.84 and 5.99 for m = 1, 2, 3. The bound
+|𝓛_m(s)| ≤ V_m/|s| also holds; the package keeps the Letter's V_m + c.)
+
+**Lemma D0 (Fourier identity).** F_N is continuous and F_N(0) = 0 (G has a
+density), and for 0 < x < B,
+
+  S(x) = Σ_{ℓ≥0} e^(−cℓB) F_N(x + ℓB) = (e^(cx)/B) Σ_{k∈ℤ} v_k e^(iω_k x),
+
+the series converging absolutely for every N ≥ 1.
+
+*Proof.* As Lemma B0 (ii)–(iii), with L_J replaced by 𝓛_m^N:
+∫_0^∞ e^(−su)F_N(u) du = 𝓛_m(s)^N/s for Re s > 0. By Statement D2 and
+|z_k| ≥ |ω_k|, |v_k| ≤ (V_m + c)^N/|ω_k|^(N+1) for k ≠ 0, which is summable
+for N ≥ 1. ∎
+
+**Statement D3 (truncation remainder).** Let T_K be the truncation of § 3
+(half weight at rank K) with these v_k. If M = 2K is even and M ≥ N ≥ 1,
+then for 0 < x < B,
+
+  |S(x) − T_K(x)| ≤ e^(cx) R_A,  R_A = (2/(πN)) ((V_m + c)B/(πM))^N.
+
+*Proof.* Let A = (V_m + c)B/(2π). For k ≥ 1, |v_k| ≤ (B/(2πk))(A/k)^N. The
+omitted half pair at ±K costs at most e^(cx)|v_K|/B, and the pairs |k| > K at
+most 2e^(cx)Σ_{k>K}|v_k|/B. Since u ↦ u^(−(N+1)) decreases,
+Σ_{k>K} k^(−(N+1)) ≤ ∫_K^∞ u^(−(N+1)) du = K^(−N)/N. Hence
+
+  |S − T_K| ≤ (e^(cx)/(2π)) A^N K^(−N) (1/K + 2/N).
+
+M ≥ N means 1/K ≤ 2/N, so the bracket is at most 4/N, and
+(e^(cx)/(2π))(4/N)(A/K)^N = e^(cx) R_A because A/K = (V_m + c)B/(πM). ∎
+
+M even makes the Nyquist index K an integer; M ≥ N is where the factor 2 of
+R_A comes from. Without it the same proof gives the bracket 1/K + 2/N, larger
+than 4/N. The kernel raises `ValueError` if M is odd or M < N
+(`_gain_kernel`, `_nakagami_gain_kernel`). The identification of T_K with the
+DFT at the nodes is that of § 3 (half Nyquist pair Re(v_K)(−1)^j).
+
+**Statement D4 (tail and aliasing).** Pr(G > B) ≤ τ_A = e^(−B) 𝓛_m(−1)^N,
+and for 0 < x < B, S(x) = F_N(x) + a_0 − Σ_{ℓ≥1} e^(−20ℓ) Pr(G > x + ℓB), the
+last sum lying in [0, τ_A a_0], a_0 = 1/expm1(20).
+
+*Proof.* E e^V = 𝓛_m(−1) is finite because −1 > −b (f_V(a) ≤ C a^(2m−3/2)
+e^(−ba) for a ≥ 1), and E e^G = 𝓛_m(−1)^N by independence. Markov's
+inequality applied to e^G gives the tail; Statement D1 gives the value of the
+formula at s = −1. The aliasing sum is that of the certificate of § 3, with
+F_N in place of F_J. ∎
+
+**Certificate.** With Statements D3 and D4, at the nodes x_j = jB/M,
+0 < j < M,
+
+  T_K(x_j) − a_0 − e^(cx_j)R_A ≤ F_N(x_j) ≤ T_K(x_j) − a_0 + e^(cx_j)R_A + τ_A a_0,
+
+which is `exact_lo`, `exact_hi` before outward rounding to binary64 and the
+monotone `tighten`. At x = 0 the package stores 0 (F_N(0) = 0) and at x = B
+the interval [1 − τ_A, 1]. Between nodes and beyond B, the thermal banks use
+only the monotonicity of F_N: the lower bound at the node below, the upper
+bound at the node above, and [1 − τ_A, 1] for every a ≥ B (index clamped to
+M). The Gaussian arrays `gauss_lo`, `gauss_hi` enclose the comparator
+H_N of the Letter (Eq. (gaussian), with mean Nμ_m and variance N(1 − μ_m²));
+they are not a bound of F_N.
+
+**Scope.** Statements D1–D4, Lemma D0 and the certificate hold for every
+integer N ≥ 1 with M even and M ≥ N, every m ∈ {1, 2, 3} and every c ∈ (0, b).
+The package range N ∈ [8, 64] is therefore not a validity limit: it comes
+from cost, the thermal grid and the validation campaign. On that range, with
+M = 2^19, the largest analytic terms are (`sessions` value, recomputed in
+Arb at 160 bits): e^(20) R_A ≤ 10^(−19.79), 10^(−18.41), 10^(−17.25) for
+m = 1, 2, 3 (attained at N = 8), and τ_A ≤ 10^(−37.9) (at N = 9), so
+τ_A a_0 < 10^(−46). All are below half a unit in the last place of 1; the
+width of `exact` is set by outward rounding.
+
+**Tests (§ 7).** Independent tests: `test_gain_generator.py::
+test_laplace_independent_integral` (Statement D1, m = 1, Acb quadrature at
+c = 20/96, 20/144, 20/232, 1, 1.9, with t = 0 on the cut); `test_comparator_
+generators.py::test_nakagami_independent_integral` (D1, m = 2, 3);
+`::test_tail_transform_at_minus_one` (D1 and D4 at s = −1, m = 1, 2, 3,
+against the moment series Σ E[V^k]/k!); `::test_variation_independent_maximum`
+and `::test_variation_frequency_bound` (D2). Tests through the package:
+`test_gain_generator.py::test_kernel_remainder_guards` (M odd, M < N refused),
+`::test_alias_is_one_sided` (the sign of the aliasing interval),
+`::test_gain_period_integer_grid` (the integer period). No test of their own:
+Lemma D0, the inequality of Statement D3 and the factor 2 (the remainder is
+below rounding at M = 2^19; at reduced grids `test_embedded_gain_overlap`
+only checks overlap with the archived banks).

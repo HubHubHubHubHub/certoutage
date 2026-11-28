@@ -146,6 +146,29 @@ def test_nakagami_zero_and_derivative(m):
         assert derivative.rad() < arb('1e-17')
 
 
+@pytest.mark.parametrize("m", [1, 2, 3])
+def test_tail_transform_at_minus_one(m):
+    # The tail tau = exp(-B) L(-1, m)^N needs L(-1, m) = E exp(V) (PROOFS.md,
+    # Statement D4). Independent reference: the moment series
+    # E exp(V) = sum_k E[V^k]/k!, E[V^k] = (Gamma(m+k/2)/(Gamma(m) m^(k/2)))^2.
+    # With t_k the k-th term, t_(k+2)/t_k = (m+k/2)^2/(m^2 (k+1)(k+2)) <= 1/2
+    # for every k >= 0, so the tail from K is at most 2 (t_K + t_(K+1)).
+    with rt.arithmetic(160):
+        def term(k):
+            moment = ((arb(m) + arb(k)/2).gamma() / (arb.fac_ui(m-1) * arb(m)**(arb(k)/2)))**2
+            return moment / arb.fac_ui(k)
+        K = 200
+        total = sum((term(k) for k in range(K)), arb(0))
+        tail = 2 * (term(K) + term(K+1))
+        reference = total + arb(0).union(tail)
+        values = [nak.L(acb(-1), m)]
+        if m == 1:
+            values.append(acb(gen.L(acb(-1))))
+        for value in values:
+            assert value.imag.contains(0) and value.real.overlaps(reference)
+            assert value.real.rad() < arb('1e-30') and reference.rad() < arb('1e-30')
+
+
 def _density(a, m):
     return 4*arb(m)**(2*m)/arb.fac_ui(m-1)**2 * a**(2*m-1)*(2*m*a).bessel_k(0)
 
