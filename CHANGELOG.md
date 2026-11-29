@@ -2,26 +2,41 @@
 
 ## Unreleased
 
-API review before 1.0. No public name, parameter, default or field changes,
-and every numerical result is unchanged.
+API review before 1.0. No public name, parameter or default is removed or
+changed, and every numerical result is unchanged.
 
 - New `docs/STABILITY.md`: what the public API is (the names in
-  `certoutage.__all__`, imported from `certoutage`), the exception
-  hierarchy, the rule for `ValueError` and `TypeError`, versioning from
-  1.0.0 (including numerical results, banks and dependencies) and the
-  deprecation policy. The modules `certoutage.api` and `certoutage.models`
-  and the private `certoutage._fetch.MIRRORS` are declared internal.
-- New `CertoutageError`, exported: the base class of `IntegrityError`,
-  `BankNotAvailable` and `BankDownloadError`, which keep their built-in
-  bases (`RuntimeError`, `LookupError`).
+  `certoutage.__all__`, imported from `certoutage`; result objects are read,
+  not built by hand), which result fields are machine-readable and which are
+  text, the exception hierarchy, the rule for `ValueError` and `TypeError`,
+  versioning from 1.0.0 (including numerical results, banks and
+  dependencies) and the deprecation policy. The modules `certoutage.api` and
+  `certoutage.models` and the private `certoutage._fetch.MIRRORS` are
+  declared internal.
+- New exceptions, exported: `CertoutageError`, the base class of every
+  exception defined by the package; `CertificationError(CertoutageError,
+  ArithmeticError)`, raised by the queries and `prepare` when an internal
+  certification check fails (was a plain `ArithmeticError`, which it still
+  is). `IntegrityError`, `BankNotAvailable` and `BankDownloadError` keep their
+  built-in bases (`RuntimeError`, `LookupError`).
 - `threshold_difference` given an object that is not an `SNRDecision` raises
-  `TypeError` (was `AttributeError`).
-- `fetch_banks` is fully type-annotated.
-- Two messages follow the message style: `grid: start, stop and step must
-  be exact multiples of 1/128 dB`, `Invalid probability enclosure: ...`.
-- `tests/unit/test_public_api.py` records the public API (names, signatures,
-  dataclass fields, option values, exception hierarchy) and the class of 65
-  refusals (G104–G107).
+  `TypeError` (was `AttributeError`); a hand-built decision that cannot be
+  read, or whose bracket is inverted, raises `ValueError`.
+- `fetch_banks` checks `url` and `directory` before anything is read, even
+  when every bank is installed (was: only when a transfer was needed): wrong
+  types raise `ValueError`, a refused scheme or a missing directory
+  `BankDownloadError`, whose message no longer repeats "Cannot fetch".
+- `Model(convention=...)` requires a string (a one-element NumPy array was
+  accepted).
+- `fetch_banks` and `Model.from_link(**fields)` are fully type-annotated.
+- Messages name the argument at fault: `model must be a Model` /
+  `numerics must be a Numerics`; `scale must be positive` / `places must be
+  an integer between 0 and 30`; `grid: start, stop and step must be exact
+  multiples of 1/128 dB`; `Invalid probability enclosure: ...`.
+- `tests/unit/test_public_api.py` records the public API (names, signatures
+  and annotations, dataclass fields and options, option values, keys of
+  `Contract.parameters`, exception hierarchy) and the class of 73 refusals
+  (G104–G109).
 
 ## 0.4.0 — 2026-11-29
 

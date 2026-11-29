@@ -636,9 +636,9 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "dimensioning with a configurable grid, exact decimal comparisons and new public statuses; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "68bab5ea185336cfe3fb6daf08cf47485c9656b89799943ad80960ff568d0fa8"
+      "src/certoutage/api.py": "382e23a8a095d5128c29737675ea32f95a90ff0cfbf254d5f58c54a200a5ed01"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); threshold_difference raises TypeError for an argument that is not an SNRDecision (29 November 2026, unreleased)"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); API review before 1.0: failed internal checks reach the caller as CertificationError, threshold_difference refuses non-decisions with TypeError and unreadable or inverted hand-built decisions with ValueError, _validate names the wrong argument (29 November 2026, unreleased)"
   },
   {
     "source": "ppp/code/minorants.py",
@@ -647,8 +647,8 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "J_max: analytic distribution and integration for new cases; central certificates provided; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "68bab5ea185336cfe3fb6daf08cf47485c9656b89799943ad80960ff568d0fa8"
+      "src/certoutage/api.py": "382e23a8a095d5128c29737675ea32f95a90ff0cfbf254d5f58c54a200a5ed01"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); threshold_difference raises TypeError for an argument that is not an SNRDecision (29 November 2026, unreleased)"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); API review before 1.0: failed internal checks reach the caller as CertificationError, threshold_difference refuses non-decisions with TypeError and unreadable or inverted hand-built decisions with ValueError, _validate names the wrong argument (29 November 2026, unreleased)"
   }
 ]

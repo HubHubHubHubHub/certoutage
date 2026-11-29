@@ -6,6 +6,14 @@ versioning rules of docs/STABILITY.md: additions in a minor release;
 removals, renamings, reordered positional parameters, changed defaults or
 changed meanings only in a major release, after a deprecation period.
 Update the records below in the same change.
+
+What is recorded here: public names; parameter names, kinds, defaults and
+annotations; return annotations; dataclass options (frozen, eq, order,
+unsafe_hash, match_args) and fields (name, order, default, annotation,
+keyword-only); the option and status values of the annotations; the keys of
+Contract.parameters; the exception hierarchy and the class of a sample of
+refusals. Behaviour (the values actually emitted, the order of rows, the
+environment variables, the bank store) is checked by the rest of the suite.
 """
 from __future__ import annotations
 
@@ -14,79 +22,97 @@ import inspect
 import pickle
 import typing
 
+import numpy as np
 import pytest
 
 import certoutage
-from certoutage import (BankDownloadError, BankNotAvailable, CertoutageError, Enclosure,
-                        IntegrityError, Model, SNRDecision, ThresholdDifference, threshold_difference)
+from certoutage import (BankDownloadError, BankNotAvailable, CertificationError, CertoutageError, Contract,
+                        Enclosure, IntegrityError, Model, SNRDecision, ThresholdDifference, threshold_difference)
 
 REQUIRED = "<required>"
 NUMERICS = "Numerics(precision_bits=160, ppp_dft_power=18, bank_policy='auto')"
 GRID = "SNRGrid(start=-40.0, stop=96.0, step=0.0625)"
+EXCEPTIONS = {"CertoutageError", "CertificationError", "IntegrityError", "BankNotAvailable", "BankDownloadError"}
 
-PUBLIC_NAMES = {
-    "Model", "Numerics", "SNRGrid", "Contract", "Enclosure", "SNRDecision", "ComparisonRow",
-    "ThresholdDifference", "PreparedBank",
-    "outage_enclosure", "floor", "required_snr", "compare_approximations",
-    "largest_interferer_bound", "threshold_difference", "clear_cache", "prepare", "fetch_banks",
-    "CertoutageError", "IntegrityError", "BankNotAvailable", "BankDownloadError",
-}
-
-# (name, kind, default): kind "pk" = positional or keyword, "kw" = keyword-only,
-# "var" = *args, "varkw" = **kwargs.
+# Parameters: (name, kind, default, annotation); kind "pk" = positional or
+# keyword, "kw" = keyword-only, "var" = *args, "varkw" = **kwargs. Then the
+# return annotation.
 FUNCTIONS = {
-    "outage_enclosure": (("model", "pk", REQUIRED), ("user", "pk", REQUIRED), ("snr_db", "pk", REQUIRED),
-                         ("gain", "kw", "'exact'"), ("interference", "kw", "'PPP'"),
-                         ("numerics", "kw", NUMERICS)),
-    "floor": (("model", "pk", REQUIRED), ("user", "pk", REQUIRED), ("gain", "kw", "'exact'"),
-              ("interference", "kw", "'PPP'"), ("numerics", "kw", NUMERICS)),
-    "required_snr": (("model", "pk", REQUIRED), ("user", "pk", REQUIRED), ("target", "pk", REQUIRED),
-                     ("grid", "pk", GRID), ("gain", "kw", "'exact'"), ("interference", "kw", "'PPP'"),
-                     ("numerics", "kw", NUMERICS)),
-    "compare_approximations": (("model", "pk", REQUIRED), ("user", "pk", REQUIRED),
-                               ("target", "pk", REQUIRED), ("grid", "kw", GRID),
-                               ("numerics", "kw", NUMERICS)),
-    "largest_interferer_bound": (("model", "pk", REQUIRED), ("user", "pk", REQUIRED),
-                                 ("numerics", "kw", NUMERICS)),
-    "threshold_difference": (("a", "pk", REQUIRED), ("b", "pk", REQUIRED)),
-    "clear_cache": (),
-    "prepare": (("model", "pk", REQUIRED), ("gain", "kw", "'exact'"), ("dry_run", "kw", "False"),
-                ("fetch", "kw", "False")),
-    "fetch_banks": (("sizes", "var", REQUIRED), ("url", "kw", "None"), ("directory", "kw", "None"),
-                    ("timeout", "kw", "60.0")),
+    "outage_enclosure": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
+                          ("snr_db", "pk", REQUIRED, "Scalar"), ("gain", "kw", "'exact'", "Gain"),
+                          ("interference", "kw", "'PPP'", "Interference"),
+                          ("numerics", "kw", NUMERICS, "Numerics")), "Enclosure"),
+    "floor": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
+               ("gain", "kw", "'exact'", "Gain"), ("interference", "kw", "'PPP'", "Interference"),
+               ("numerics", "kw", NUMERICS, "Numerics")), "Enclosure"),
+    "required_snr": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
+                      ("target", "pk", REQUIRED, "Scalar"), ("grid", "pk", GRID, "SNRGrid"),
+                      ("gain", "kw", "'exact'", "Gain"), ("interference", "kw", "'PPP'", "Interference"),
+                      ("numerics", "kw", NUMERICS, "Numerics")), "SNRDecision"),
+    "compare_approximations": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
+                                ("target", "pk", REQUIRED, "Scalar"), ("grid", "kw", GRID, "SNRGrid"),
+                                ("numerics", "kw", NUMERICS, "Numerics")), "tuple[ComparisonRow, ...]"),
+    "largest_interferer_bound": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
+                                  ("numerics", "kw", NUMERICS, "Numerics")), "Enclosure"),
+    "threshold_difference": ((("a", "pk", REQUIRED, "SNRDecision"), ("b", "pk", REQUIRED, "SNRDecision")),
+                             "ThresholdDifference"),
+    "clear_cache": ((), "None"),
+    "prepare": ((("model", "pk", REQUIRED, "Model"), ("gain", "kw", "'exact'", "Gain"),
+                 ("dry_run", "kw", "False", "bool"), ("fetch", "kw", "False", "bool")),
+                "tuple[PreparedBank, ...]"),
+    "fetch_banks": ((("sizes", "var", REQUIRED, "int | Model"), ("url", "kw", "None", "str | None"),
+                     ("directory", "kw", "None", "str | os.PathLike[str] | None"),
+                     ("timeout", "kw", "60.0", "float")), "tuple[PreparedBank, ...]"),
 }
 
 METHODS = {
-    (Model, "from_link"): (("p1", "kw", "'0.3'"), ("p2", "kw", "'0.7'"), ("theta1", "kw", "1"),
-                           ("theta2", "kw", "None"), ("ell1", "kw", "'1/8'"), ("ell2", "kw", "'1/64'"),
-                           ("fields", "varkw", REQUIRED)),
-    (Enclosure, "as_dict"): (("self", "pk", REQUIRED),),
-    (Enclosure, "format"): (("self", "pk", REQUIRED), ("scale", "kw", "1"), ("places", "kw", "4")),
-    (ThresholdDifference, "format"): (("self", "pk", REQUIRED), ("places", "pk", "4")),
+    (Model, "from_link"): ((("p1", "kw", "'0.3'", "Scalar | Fraction"), ("p2", "kw", "'0.7'", "Scalar | Fraction"),
+                            ("theta1", "kw", "1", "Scalar | Fraction"),
+                            ("theta2", "kw", "None", "Scalar | Fraction | None"),
+                            ("ell1", "kw", "'1/8'", "Scalar | Fraction"), ("ell2", "kw", "'1/64'", "Scalar | Fraction"),
+                            ("fields", "varkw", REQUIRED, "Any")), "Model"),
+    (Enclosure, "as_dict"): ((), "dict[str, float]"),
+    (Enclosure, "format"): ((("scale", "kw", "1", "Scalar"), ("places", "kw", "4", "int")), "str"),
+    (ThresholdDifference, "format"): ((("places", "pk", "4", "int"),), "str"),
 }
 
-# Field order is frozen (positional construction). TEXT marks a default made
-# of human-readable text, which is not part of the API.
+# (frozen, eq, order, unsafe_hash): identical for every public dataclass.
+DATACLASS_OPTIONS = (True, True, False, False)
+
+# Fields: (name, default, annotation); none is keyword-only, and
+# __match_args__ follows the field order. TEXT marks a default made of
+# human-readable text, which is not part of the API.
 TEXT = "<text>"
 FACTORY = "<factory>"
 DATACLASSES = {
-    "Model": (("N", "24"), ("lam", "'0.1'"), ("eta", "4"), ("convention", "'C-TX'"), ("m", "1"),
-              ("R0", "1"), ("d1", "'80/3'"), ("d2", "160"), ("g", "1")),
-    "Numerics": (("precision_bits", "160"), ("ppp_dft_power", "18"), ("bank_policy", "'auto'")),
-    "SNRGrid": (("start", "-40"), ("stop", "96"), ("step", "'0.0625'")),
-    "Contract": (("quantity", REQUIRED), ("source", REQUIRED), ("precision_bits", REQUIRED),
-                 ("banks", "()"), ("interval_library", FACTORY), ("bank_precision_bits", "160"),
-                 ("assumptions", TEXT), ("notes", "()"), ("parameters", "()")),
-    "Enclosure": (("lower", REQUIRED), ("upper", REQUIRED), ("contract", REQUIRED)),
-    "SNRDecision": (("status", REQUIRED), ("lower_db", REQUIRED), ("upper_db", REQUIRED),
-                    ("floor", REQUIRED), ("reason", REQUIRED), ("undecided_points", REQUIRED),
-                    ("scope", REQUIRED), ("evaluation_contract", "None"), ("target", "None")),
-    "ComparisonRow": (("label", REQUIRED), ("floor", REQUIRED), ("decision", REQUIRED),
-                      ("diagnostic", "None")),
-    "ThresholdDifference": (("lower", REQUIRED), ("upper", REQUIRED)),
-    "PreparedBank": (("logical", REQUIRED), ("stored_name", REQUIRED), ("origin", REQUIRED),
-                     ("sha256", REQUIRED), ("bytes", REQUIRED), ("seconds", "0.0"),
-                     ("estimated_seconds", "(0.0, 0.0)")),
+    "Model": (("N", "24", "int"), ("lam", "'0.1'", "Scalar"), ("eta", "4", "int | Scalar"),
+              ("convention", "'C-TX'", "Literal['C-TX', 'C-INR']"), ("m", "1", "int"), ("R0", "1", "Scalar"),
+              ("d1", "'80/3'", "Scalar | Fraction"), ("d2", "160", "Scalar | Fraction"),
+              ("g", "1", "Scalar | Fraction")),
+    "Numerics": (("precision_bits", "160", "int"), ("ppp_dft_power", "18", "int"),
+                 ("bank_policy", "'auto'", "Literal['auto', 'fresh']")),
+    "SNRGrid": (("start", "-40", "Scalar"), ("stop", "96", "Scalar"), ("step", "'0.0625'", "Scalar")),
+    "Contract": (("quantity", REQUIRED, "str"),
+                 ("source", REQUIRED,
+                  "Literal['provided-banks', 'mixed', 'analytic', 'provided-certificate', 'generated-banks']"),
+                 ("precision_bits", REQUIRED, "int"), ("banks", "()", "tuple[tuple[str, str], ...]"),
+                 ("interval_library", FACTORY, "str"), ("bank_precision_bits", "160", "int"),
+                 ("assumptions", TEXT, "tuple[str, ...]"), ("notes", "()", "tuple[str, ...]"),
+                 ("parameters", "()", "tuple[tuple[str, str], ...]")),
+    "Enclosure": (("lower", REQUIRED, "float"), ("upper", REQUIRED, "float"), ("contract", REQUIRED, "Contract")),
+    "SNRDecision": (("status", REQUIRED, "Status"), ("lower_db", REQUIRED, "float | None"),
+                    ("upper_db", REQUIRED, "float | None"), ("floor", REQUIRED, "Enclosure"),
+                    ("reason", REQUIRED, "str"), ("undecided_points", REQUIRED, "int | None"),
+                    ("scope", REQUIRED, "str"), ("evaluation_contract", "None", "Contract | None"),
+                    ("target", "None", "str | None")),
+    "ComparisonRow": (("label", REQUIRED, "str"), ("floor", REQUIRED, "Enclosure"),
+                      ("decision", REQUIRED, "SNRDecision"),
+                      ("diagnostic", "None", "Literal['falsely feasible', 'masked'] | None")),
+    "ThresholdDifference": (("lower", REQUIRED, "float"), ("upper", REQUIRED, "float")),
+    "PreparedBank": (("logical", REQUIRED, "str"), ("stored_name", REQUIRED, "str | None"),
+                     ("origin", REQUIRED, "Literal['embedded', 'cached', 'generated', 'fetched', 'missing']"),
+                     ("sha256", REQUIRED, "str | None"), ("bytes", REQUIRED, "int | None"),
+                     ("seconds", "0.0", "float"), ("estimated_seconds", "(0.0, 0.0)", "tuple[float, float] | None")),
 }
 
 # Machine-readable option and status values.
@@ -100,55 +126,71 @@ LITERALS = {
     ("PreparedBank", "origin"): ("embedded", "cached", "generated", "fetched", "missing"),
 }
 OPTIONS = {"gain": ("exact", "eq3", "chernoff"), "interference": ("PPP", "Gamma", "mean", "none")}
+# Keys of Contract.parameters, in order; largest_interferer_bound records interference="J_max".
+PARAMETER_KEYS = ("N", "m", "lam", "eta", "R0", "convention", "user", "gain", "interference", "d1", "d2", "g")
 
 KINDS = {inspect.Parameter.POSITIONAL_OR_KEYWORD: "pk", inspect.Parameter.KEYWORD_ONLY: "kw",
          inspect.Parameter.VAR_POSITIONAL: "var", inspect.Parameter.VAR_KEYWORD: "varkw",
          inspect.Parameter.POSITIONAL_ONLY: "po"}
 
 
-def _parameters(function):
-    return tuple((name, KINDS[p.kind], REQUIRED if p.default is inspect.Parameter.empty else repr(p.default))
-                 for name, p in inspect.signature(function).parameters.items())
+def _signature(function):
+    signature = inspect.signature(function)
+    parameters = tuple(
+        (name, KINDS[p.kind], REQUIRED if p.default is inspect.Parameter.empty else repr(p.default),
+         None if p.annotation is inspect.Parameter.empty else p.annotation)
+        for name, p in signature.parameters.items() if name != "self")
+    returned = None if signature.return_annotation is inspect.Signature.empty else signature.return_annotation
+    return parameters, returned
 
 
 def test_public_names_are_exactly_recorded():
-    assert set(certoutage.__all__) == PUBLIC_NAMES
-    assert len(certoutage.__all__) == len(PUBLIC_NAMES)
-    for name in PUBLIC_NAMES:
+    assert set(certoutage.__all__) == set(FUNCTIONS) | set(DATACLASSES) | EXCEPTIONS
+    assert len(certoutage.__all__) == len(set(certoutage.__all__)) == 23
+    for name in certoutage.__all__:
         assert hasattr(certoutage, name), name
-    assert set(FUNCTIONS) | set(DATACLASSES) | {
-        "CertoutageError", "IntegrityError", "BankNotAvailable", "BankDownloadError"} == PUBLIC_NAMES
 
 
 @pytest.mark.parametrize("name", sorted(FUNCTIONS))
 def test_function_signatures_are_recorded(name):
     function = getattr(certoutage, name)
-    assert _parameters(function) == FUNCTIONS[name]
-    hints = typing.get_type_hints(function)
-    unannotated = [p for p in inspect.signature(function).parameters if p not in hints]
-    assert unannotated == [] and "return" in hints, name
+    assert _signature(function) == FUNCTIONS[name]
+    hints = typing.get_type_hints(function)          # every annotation resolves
+    assert set(hints) == {p for p, *_ in FUNCTIONS[name][0]} | {"return"}
 
 
 @pytest.mark.parametrize("owner, name", sorted(METHODS, key=lambda key: (key[0].__name__, key[1])))
 def test_method_signatures_are_recorded(owner, name):
-    assert _parameters(getattr(owner, name)) == METHODS[(owner, name)]
+    assert _signature(getattr(owner, name)) == METHODS[(owner, name)]
+    typing.get_type_hints(getattr(owner, name))
 
 
 @pytest.mark.parametrize("name", sorted(DATACLASSES))
-def test_dataclass_fields_are_recorded_and_frozen(name):
+def test_dataclass_fields_and_options_are_recorded(name):
     cls = getattr(certoutage, name)
-    assert dataclasses.is_dataclass(cls) and cls.__dataclass_params__.frozen
-    fields = []
-    for field, (_, recorded) in zip(dataclasses.fields(cls), DATACLASSES[name]):
+    assert dataclasses.is_dataclass(cls)
+    p = cls.__dataclass_params__
+    assert (p.frozen, p.eq, p.order, p.unsafe_hash) == DATACLASS_OPTIONS
+    recorded = DATACLASSES[name]
+    fields = dataclasses.fields(cls)
+    assert len(fields) == len(recorded)
+    assert cls.__match_args__ == tuple(f for f, *_ in recorded)
+    for field, (_, default_record, _) in zip(fields, recorded):
+        assert field.kw_only is False, field.name
+    observed = []
+    for field, (_, default_record, _) in zip(fields, recorded):
         if field.default is not dataclasses.MISSING:
-            default = TEXT if recorded == TEXT else repr(field.default)
+            default = TEXT if default_record == TEXT else repr(field.default)
         elif field.default_factory is not dataclasses.MISSING:
             default = FACTORY
         else:
             default = REQUIRED
-        fields.append((field.name, default))
-    assert len(dataclasses.fields(cls)) == len(DATACLASSES[name])
-    assert tuple(fields) == DATACLASSES[name]
+        observed.append((field.name, default, field.type))
+    assert tuple(observed) == recorded
+    typing.get_type_hints(cls)
+
+
+def test_decision_contract_is_a_property():
     assert isinstance(SNRDecision.__dict__["contract"], property)
 
 
@@ -164,24 +206,59 @@ def test_option_and_status_values_are_recorded():
         assert typing.get_args(hints[option]) == values
 
 
+def test_contract_parameter_keys_are_recorded():
+    floor = certoutage.floor(Model(), 1).contract.parameters
+    assert tuple(key for key, _ in floor) == PARAMETER_KEYS
+    assert dict(floor)["interference"] == "PPP" and dict(floor)["gain"] == "exact"
+    largest = certoutage.largest_interferer_bound(Model(), 1).contract.parameters
+    assert tuple(key for key, _ in largest) == PARAMETER_KEYS
+    assert dict(largest)["interference"] == "J_max"
+    assert all(isinstance(value, str) for _, value in floor + largest)
+
+
 def test_exception_hierarchy():
-    for cls in (IntegrityError, BankNotAvailable, BankDownloadError):
+    for cls in (IntegrityError, BankNotAvailable, BankDownloadError, CertificationError):
         assert issubclass(cls, CertoutageError)
     # The built-in bases of 0.4.0 are kept: existing handlers still catch.
     assert issubclass(IntegrityError, RuntimeError)
     assert issubclass(BankNotAvailable, LookupError)
     assert issubclass(BankDownloadError, BankNotAvailable)
+    assert issubclass(CertificationError, ArithmeticError)
     assert not issubclass(IntegrityError, LookupError)
     assert not issubclass(BankNotAvailable, RuntimeError)
     assert CertoutageError.__bases__ == (Exception,)
-    for cls in (CertoutageError, IntegrityError, BankNotAvailable, BankDownloadError):
+    for name in EXCEPTIONS:
+        cls = getattr(certoutage, name)
         error = pickle.loads(pickle.dumps(cls("message")))
         assert type(error) is cls and str(error) == "message"
 
 
+def test_failed_internal_check_reaches_the_caller_as_certification_error(monkeypatch):
+    from certoutage import _prepare, api
+
+    def fail(*args, **kwargs):
+        raise ZeroDivisionError("forced failure")
+
+    monkeypatch.setattr(api, "_evaluate", fail)
+    with pytest.raises(CertificationError, match="forced failure") as caught:
+        certoutage.outage_enclosure(Model(), 1, 20)
+    assert isinstance(caught.value, ArithmeticError) and isinstance(caught.value.__cause__, ZeroDivisionError)
+    with pytest.raises(CertificationError):
+        certoutage.required_snr(Model(), 1, "1e-3")
+    monkeypatch.setattr(_prepare, "_plan", fail)
+    with pytest.raises(CertificationError):
+        certoutage.prepare(Model(), dry_run=True)
+    with pytest.raises(CertificationError, match="Invalid probability enclosure"):
+        Enclosure(0.5, 0.4, Contract("q", "analytic", 160))
+
+
 _M = Model()
-_E = Enclosure(0.1, 0.2, certoutage.Contract("q", "analytic", 160))
+_E = Enclosure(0.1, 0.2, Contract("q", "analytic", 160))
 _D = SNRDecision("feasible", 1.0, 2.0, _E, "r", 0, "s", None, "0.1")
+_P = Contract("q", "analytic", 160, parameters=(("lam", "x"),))
+_D_BAD_TARGET = SNRDecision("feasible", 1.0, 2.0, _E, "r", 0, "s", _E.contract, "abc")
+_D_BAD_PARAMETER = SNRDecision("feasible", 1.0, 2.0, _E, "r", 0, "s", _P, "0.1")
+_D_INVERTED = SNRDecision("feasible", 5.0, 2.0, _E, "r", 0, "s", None, "0.1")
 
 # Malformed calls and the class of their refusal (docs/STABILITY.md,
 # "Exceptions"). Each one is refused before any bank is read or downloaded.
@@ -195,6 +272,7 @@ REFUSALS = [
     ("Model(eta='7/2')", lambda: Model(eta="7/2"), ValueError),
     ("Model(convention=['C-TX'])", lambda: Model(convention=["C-TX"]), ValueError),
     ("Model(convention={})", lambda: Model(convention={}), ValueError),
+    ("Model(convention=array)", lambda: Model(convention=np.array(["C-INR"])), ValueError),
     ("Model(d1=None)", lambda: Model(d1=None), ValueError),
     ("Model(d1='-inf')", lambda: Model(d1="-inf"), ValueError),
     ("Model(g='inf')", lambda: Model(g="inf"), ValueError),
@@ -235,6 +313,11 @@ REFUSALS = [
     ("threshold_difference(None, None)", lambda: threshold_difference(None, None), TypeError),
     ("threshold_difference(D, E)", lambda: threshold_difference(_D, _E), TypeError),
     ("threshold_difference(D, D) without parameters", lambda: threshold_difference(_D, _D), ValueError),
+    ("threshold_difference, unreadable target", lambda: threshold_difference(_D_BAD_TARGET, _D_BAD_TARGET),
+     ValueError),
+    ("threshold_difference, unreadable parameter",
+     lambda: threshold_difference(_D_BAD_PARAMETER, _D_BAD_PARAMETER), ValueError),
+    ("threshold_difference, inverted bracket", lambda: threshold_difference(_D_INVERTED, _D), ValueError),
     ("Enclosure.format(scale=0)", lambda: _E.format(scale=0), ValueError),
     ("Enclosure.format(scale=True)", lambda: _E.format(scale=True), ValueError),
     ("Enclosure.format(places=True)", lambda: _E.format(places=True), ValueError),
@@ -253,13 +336,20 @@ REFUSALS = [
     ("fetch_banks(8, timeout=True)", lambda: certoutage.fetch_banks(8, timeout=True), ValueError),
     ("fetch_banks(8, url=..., directory=...)",
      lambda: certoutage.fetch_banks(8, url="https://example.org", directory="d"), ValueError),
+    ("fetch_banks(8, url=5)", lambda: certoutage.fetch_banks(8, url=5), ValueError),
+    ("fetch_banks(8, directory=5)", lambda: certoutage.fetch_banks(8, directory=5), ValueError),
+    ("fetch_banks(8, url='ftp://...')", lambda: certoutage.fetch_banks(8, url="ftp://example.org/"),
+     BankDownloadError),
+    ("fetch_banks(8, directory=absent)",
+     lambda: certoutage.fetch_banks(8, directory="/nonexistent-certoutage-directory"), BankDownloadError),
     ("fetch_banks(8, foo=1)", lambda: certoutage.fetch_banks(8, foo=1), TypeError),
     ("clear_cache(1)", lambda: certoutage.clear_cache(1), TypeError),
 ]
 
 
 @pytest.mark.parametrize("call, expected", [(f, e) for _, f, e in REFUSALS], ids=[n for n, _, _ in REFUSALS])
-def test_refusal_classes_follow_the_documented_rule(call, expected):
+def test_refusal_classes_follow_the_documented_rule(call, expected, monkeypatch):
+    monkeypatch.delenv("CERTOUTAGE_OFFLINE", raising=False)    # the URL check comes first in any mode
     with pytest.raises(Exception) as caught:
         call()
     assert type(caught.value) is expected
@@ -269,4 +359,4 @@ def test_threshold_difference_refuses_other_objects_with_type_error():
     with pytest.raises(TypeError, match="SNRDecision"):
         threshold_difference(None, None)
     with pytest.raises(TypeError, match="SNRDecision"):
-        threshold_difference(certoutage.ThresholdDifference(0.0, 1.0), certoutage.ThresholdDifference(0.0, 1.0))
+        threshold_difference(ThresholdDifference(0.0, 1.0), ThresholdDifference(0.0, 1.0))

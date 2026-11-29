@@ -5,9 +5,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 import math
-from typing import Literal
+from typing import Any, Literal
 
 import flint
+
+from ._banks import CertificationError
 
 Scalar = str | int | float | Decimal
 Gain = Literal["exact", "eq3", "chernoff"]
@@ -99,7 +101,7 @@ class Model:
         canonical_eta = int(eta) if eta in (3, 4) else (
             spelling.rstrip("0").rstrip(".") if "." in spelling else spelling)
         object.__setattr__(self, "eta", canonical_eta)
-        if self.convention not in ("C-TX", "C-INR"):
+        if not isinstance(self.convention, str) or self.convention not in ("C-TX", "C-INR"):
             raise ValueError("convention must be 'C-TX' or 'C-INR'")
         lam = decimal(self.lam, "lam")
         if not 0 <= lam <= 10:
@@ -115,7 +117,7 @@ class Model:
     def from_link(cls, *, p1: Scalar | Fraction = "0.3", p2: Scalar | Fraction = "0.7",
                   theta1: Scalar | Fraction = 1, theta2: Scalar | Fraction | None = None,
                   ell1: Scalar | Fraction = "1/8", ell2: Scalar | Fraction = "1/64",
-                  **fields) -> Model:
+                  **fields: Any) -> Model:
         """Compute the perfect-SIC link exactly, with one threshold per user.
 
         All link inputs must be finite and strictly positive. theta2=None
@@ -218,7 +220,7 @@ class Enclosure:
     def __post_init__(self) -> None:
         if not (math.isfinite(self.lower) and math.isfinite(self.upper)
                 and 0 <= self.lower <= self.upper <= 1):
-            raise ArithmeticError(f"Invalid probability enclosure: {self.lower}, {self.upper}")
+            raise CertificationError(f"Invalid probability enclosure: {self.lower}, {self.upper}")
 
     def as_dict(self) -> dict[str, float]:
         """The two raw bounds, e.g. for the archive regressions."""
@@ -227,8 +229,10 @@ class Enclosure:
     def format(self, *, scale: Scalar = 1, places: int = 4) -> str:
         """Outward decimal display of the interval divided by scale."""
         s = _bounded(decimal(scale, "scale"), "scale")
-        if s <= 0 or type(places) is not int or not 0 <= places <= 30:
-            raise ValueError("scale must be positive and places an integer between 0 and 30")
+        if s <= 0:
+            raise ValueError("scale must be positive")
+        if type(places) is not int or not 0 <= places <= 30:
+            raise ValueError("places must be an integer between 0 and 30")
         # Exact rational division, followed by integer floor/ceiling: no
         # intermediate rounding can erase a strict inequality at a boundary.
         unit = Fraction(s) / 10 ** places

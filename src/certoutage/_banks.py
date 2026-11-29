@@ -17,7 +17,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, wraps
 from hashlib import sha256
 from importlib.resources import files
 from io import BytesIO
@@ -71,6 +71,28 @@ class IntegrityError(CertoutageError, RuntimeError):
 
 class BankNotAvailable(CertoutageError, LookupError):
     """A generated bank or its committing descriptor is absent."""
+
+
+class CertificationError(CertoutageError, ArithmeticError):
+    """An internal certification check failed; no result is returned (fail-closed)."""
+
+
+def _certifying(function):
+    """Public boundary: an ArithmeticError raised inside becomes CertificationError.
+
+    The internal checks raise ArithmeticError (extracted code included); the
+    public entry points re-raise it, message and cause kept, as the subclass
+    CertificationError, so that it can be told apart from other errors.
+    """
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except CertoutageError:
+            raise
+        except ArithmeticError as error:
+            raise CertificationError(str(error) or type(error).__name__) from error
+    return wrapper
 
 
 @lru_cache(maxsize=1)

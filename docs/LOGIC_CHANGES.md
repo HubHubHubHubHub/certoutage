@@ -580,18 +580,46 @@ the analytic answers (zero C-INR floor, d = inf) wait for the bank there.
 
 ## API review before 1.0 (29 November 2026, unreleased)
 
-No calculation, bank, contract or decision changes. Before and after
-outputs of every test were compared in both test configurations (`float.hex`).
+No calculation, bank, contract or decision changes: every number and every
+contract a query returns is the same. What changes is the class or the
+wording of some refusals, and three refusals that come earlier. Before and
+after outputs of every test were compared in both test configurations
+(`float.hex`).
 
 - `_banks.py`: new `CertoutageError(Exception)`; `IntegrityError` and
   `BankNotAvailable` now also derive from it. Their built-in bases and the
   conditions under which they are raised are unchanged, so every existing
-  handler still catches them.
-- `api.py`: `threshold_difference` checks first that both arguments are
-  `SNRDecision` objects and raises `TypeError` otherwise. Before, another
-  object failed with `AttributeError` on its first attribute access; no
-  result was ever returned for it.
-- `_fetch.py`: type annotations of `fetch_banks` only.
-- `models.py`: the wording of two messages (exact multiples of 1/128 dB;
-  invalid probability enclosure). The checks and exception classes are
-  unchanged.
+  handler still catches them. New `CertificationError(CertoutageError,
+  ArithmeticError)` and the private decorator `_certifying`: an
+  `ArithmeticError` that escapes a decorated public function is raised
+  again as `CertificationError`, same message, with the original as
+  `__cause__`. Exceptions of the package (`CertoutageError`) pass through
+  unchanged. No result is returned in either case, as before.
+- `api.py`: `outage_enclosure`, `floor`, `required_snr`,
+  `largest_interferer_bound` and `compare_approximations` are decorated;
+  the two edge checks of `required_snr` raise `CertificationError`
+  directly. `_validate` names which of `model` and `numerics` is wrong.
+  `threshold_difference` checks first that both arguments are `SNRDecision`
+  objects and raises `TypeError` otherwise; before, an object without the
+  attributes failed with `AttributeError`, and an object with compatible
+  attributes received a difference. For a hand-built decision whose fields
+  cannot be read (`ArithmeticError`, `TypeError` or `AttributeError` while
+  reading) it now raises `ValueError`, and it refuses an inverted bracket
+  (`lower_db > upper_db`), which it used to subtract. Decisions returned by
+  the package always have readable fields and ordered brackets, so their
+  differences are unchanged.
+- `_prepare.py`: `prepare` is decorated (same boundary).
+- `models.py`: `Enclosure` raises `CertificationError` for an invalid
+  probability interval (was `ArithmeticError`, its base). `Model` refuses a
+  non-string `convention` with `ValueError`; before, a one-element NumPy
+  array compared equal to an accepted string and was stored as an array.
+  `Enclosure.format` reports the scale and the number of places separately.
+  `from_link` annotates `**fields`. Wording of two other messages (exact
+  multiples of 1/128 dB; invalid probability enclosure).
+- `_fetch.py`: type annotations of `fetch_banks`. It validates `url` (a
+  string) and `directory` (a path) with `ValueError`, checks the scheme of
+  every location and the existence of the directory with
+  `BankDownloadError`, all before reading the bank set or the store; before,
+  these were checked only when a transfer was attempted, so an invalid
+  location was silently accepted when everything was installed. A refused
+  location is no longer wrapped in a second "Cannot fetch" message.

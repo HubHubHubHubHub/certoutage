@@ -132,8 +132,9 @@ are compared exactly (`"0.25"` equals `"1/4"`); equivalent decimal spellings
 of the other fields are accepted. The gain comparator and the
 interference model may differ, so that approximations can be compared.
 A missing target or comparison parameter, for instance in a decision built
-by hand, is rejected with `ValueError`; an argument that is not an
-`SNRDecision` raises `TypeError`. The function subtracts directly:
+by hand, is rejected with `ValueError`, as is a hand-built decision whose
+fields cannot be read or whose bracket is inverted; an argument that is not
+an `SNRDecision` raises `TypeError`. The function subtracts directly:
 `[a.lower - b.upper, a.upper - b.lower]`. For the total error, compare
 Eq. (3) + mean with exact + PPP directly; do not add two intervals that
 contain a shared threshold.
@@ -172,9 +173,12 @@ computation takes place.
 
 ## Integrity and concurrency
 
-`IntegrityError`, `BankNotAvailable` and `BankDownloadError` derive from
-`CertoutageError`, and keep their built-in bases (`RuntimeError`,
-`LookupError`). A SHA-256 mismatch raises `IntegrityError` before `numpy.load`.
+`IntegrityError`, `BankNotAvailable`, `BankDownloadError` and
+`CertificationError` derive from `CertoutageError`, and keep their built-in
+bases (`RuntimeError`, `LookupError`, `ArithmeticError`). A failed internal
+check reaches the caller of a query or of `prepare` as `CertificationError`,
+with the original `ArithmeticError` as its cause; no result is returned.
+A SHA-256 mismatch raises `IntegrityError` before `numpy.load`.
 `allow_pickle=False` is enforced. `clear_cache()` frees the calculation
 objects and forces verification on the next reads. Changing a bank on disk
 does not retroactively change arrays that are already loaded.
@@ -282,7 +286,11 @@ from certoutage import fetch_banks
 banks = fetch_banks(8, 21, 63, directory="/path/to/deposit")
 ```
 
-`url` and `directory` are mutually exclusive. A nonempty `CERTOUTAGE_OFFLINE`
+`url` and `directory` are mutually exclusive. Both are checked before
+anything is read, even when every bank is already installed: a URL that is
+not a string or a directory that is not a path raises `ValueError`; a refused
+scheme (in `url=`, `CERTOUTAGE_BANKS_URL` or a mirror) or a directory that
+does not exist raises `BankDownloadError`. A nonempty `CERTOUTAGE_OFFLINE`
 other than `0` refuses every retrieval without `directory=` before any socket
 is opened. The timeout is a finite positive number of seconds, applied to
 network operations. With all target banks already verified, no transfer is

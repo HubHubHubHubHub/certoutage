@@ -3,7 +3,7 @@ from .models import (Model, Numerics, SNRGrid, Contract, Enclosure, SNRDecision,
                      ComparisonRow, ThresholdDifference)
 from .api import (outage_enclosure, floor, required_snr, compare_approximations,
                   largest_interferer_bound, threshold_difference, clear_cache)
-from ._banks import CertoutageError, IntegrityError, BankNotAvailable
+from ._banks import CertoutageError, CertificationError, IntegrityError, BankNotAvailable
 from ._prepare import prepare, PreparedBank
 from ._fetch import fetch_banks, BankDownloadError
 
@@ -15,4 +15,4 @@ __all__ = ["Model", "Numerics", "SNRGrid", "Contract", "Enclosure", "SNRDecision
            "required_snr", "compare_approximations", "largest_interferer_bound",
            "threshold_difference", "clear_cache", "IntegrityError",
            "prepare", "PreparedBank", "BankNotAvailable", "fetch_banks", "BankDownloadError",
-           "CertoutageError"]
+           "CertoutageError", "CertificationError"]

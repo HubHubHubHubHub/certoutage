@@ -201,6 +201,7 @@ def _require_ready(model: Model, gain: Gain, interference: str = "PPP", *, large
             "local machines may take 1.3--1.7 times longer.")
 
 
+@_banks._certifying
 def prepare(model: Model, *, gain: Gain = "exact", dry_run: bool = False,
             fetch: bool = False) -> tuple[PreparedBank, ...]:
     """Explicitly prepare missing useful-gain banks at 160 bits.

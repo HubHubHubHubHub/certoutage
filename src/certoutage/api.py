@@ -13,6 +13,7 @@ from flint import arb, arb_mat
 from .models import (Model, Numerics, SNRGrid, Scalar, Gain, Interference, Contract,
                      Enclosure, SNRDecision, ComparisonRow, ThresholdDifference, decimal)
 from . import _runtime as rt, _banks
+from ._banks import CertificationError, _certifying
 from ._generate_gain import generation_scope
 from ._prepare import _require_ready, _direct, _generated_provenance
 from ._vendor.commun import out
@@ -27,8 +28,10 @@ _KINDS = {"PPP": "PPP", "Gamma": "GAMMA", "mean": "mean", "none": "none"}
 
 def _validate(model: Model, user: int, gain: Gain, interference: Interference,
               numerics: Numerics) -> None:
-    if not isinstance(model, Model) or not isinstance(numerics, Numerics):
-        raise TypeError("model and numerics must be a Model and a Numerics")
+    if not isinstance(model, Model):
+        raise TypeError("model must be a Model")
+    if not isinstance(numerics, Numerics):
+        raise TypeError("numerics must be a Numerics")
     if type(user) is not int or user not in (1, 2):
         raise ValueError("user must be the integer 1 or 2")
     # Strings first: an unhashable value must give this error, not a TypeError.
@@ -125,6 +128,7 @@ def _parameters(model: Model, user: int, gain: str, interference: str) -> tuple[
                  gain=gain, interference=interference, d1=model.d1, d2=model.d2, g=model.g).items())
 
 
+@_certifying
 def outage_enclosure(model: Model, user: int, snr_db: Scalar, *, gain: Gain = "exact",
                      interference: Interference = "PPP",
                      numerics: Numerics = DEFAULT_NUMERICS) -> Enclosure:
@@ -142,6 +146,7 @@ def outage_enclosure(model: Model, user: int, snr_db: Scalar, *, gain: Gain = "e
         return _evaluate(model, user, db, gain, interference, numerics)
 
 
+@_certifying
 def floor(model: Model, user: int, *, gain: Gain = "exact",
           interference: Interference = "PPP", numerics: Numerics = DEFAULT_NUMERICS) -> Enclosure:
     """Certified floor at infinite SNR. C-INR: zero for a feasible link."""
@@ -151,6 +156,7 @@ def floor(model: Model, user: int, *, gain: Gain = "exact",
         return _evaluate(model, user, None, gain, interference, numerics)
 
 
+@_certifying
 def required_snr(model: Model, user: int, target: Scalar, grid: SNRGrid = DEFAULT_GRID,
                  *, gain: Gain = "exact", interference: Interference = "PPP",
                  numerics: Numerics = DEFAULT_NUMERICS) -> SNRDecision:
@@ -205,10 +211,10 @@ def required_snr(model: Model, user: int, target: Scalar, grid: SNRGrid = DEFAUL
     lower = (a + bad * h) / 128 if bad >= 0 else -math.inf
     upper = (a + good * h) / 128 if good is not None else None
     if bad >= 0 and not Decimal.from_float(query(bad).lower) > p:
-        raise ArithmeticError("The lower edge is not certified excluded")
+        raise CertificationError("The lower edge is not certified excluded")
     if good is not None:
         if not Decimal.from_float(query(good).upper) <= p:
-            raise ArithmeticError("The upper edge is not certified feasible")
+            raise CertificationError("The upper edge is not certified feasible")
         return SNRDecision("feasible", lower, upper, base,
                            "left-censored threshold" if bad < 0 else "finite threshold bracket",
                            good - bad - 1 if bad >= 0 else None, scope, query(good).contract, str(p))
@@ -217,6 +223,7 @@ def required_snr(model: Model, user: int, target: Scalar, grid: SNRGrid = DEFAUL
                        None, scope, query(last).contract, str(p))
 
 
+@_certifying
 def largest_interferer_bound(model: Model, user: int, *, numerics: Numerics = DEFAULT_NUMERICS) -> Enclosure:
     """Encloses E F_W(d_i g J_max) in C-TX, a lower bound on the PPP floor.
 
@@ -277,6 +284,7 @@ def largest_interferer_bound(model: Model, user: int, *, numerics: Numerics = DE
                                   notes=("J_max distribution calculated on demand",) + bank_notes, parameters=parameters))
 
 
+@_certifying
 def compare_approximations(model: Model, user: int, target: Scalar, *,
                            grid: SNRGrid = DEFAULT_GRID,
                            numerics: Numerics = DEFAULT_NUMERICS) -> tuple[ComparisonRow, ...]:
@@ -319,9 +327,19 @@ def threshold_difference(a: SNRDecision, b: SNRDecision) -> ThresholdDifference:
     """Difference of finite thresholds with the same target, user and physical model."""
     if not isinstance(a, SNRDecision) or not isinstance(b, SNRDecision):
         raise TypeError("a and b must be SNRDecision objects")
+    try:
+        return _threshold_difference(a, b)
+    except (ArithmeticError, TypeError, AttributeError) as error:
+        # Only a decision built by hand gets here; package decisions are well formed.
+        raise ValueError(f"The decisions cannot be compared: {error}") from error
+
+
+def _threshold_difference(a: SNRDecision, b: SNRDecision) -> ThresholdDifference:
     if (a.status != "feasible" or b.status != "feasible" or
             any(x is None or not math.isfinite(x) for x in (a.lower_db, a.upper_db, b.lower_db, b.upper_db))):
         raise ValueError("A difference requires two finite, uncensored threshold enclosures")
+    if a.lower_db > a.upper_db or b.lower_db > b.upper_db:
+        raise ValueError("A threshold enclosure requires lower_db <= upper_db")
     if a.target is None or b.target is None:
         raise ValueError("A difference requires a recorded target for each decision")
     if Decimal(a.target) != Decimal(b.target):
