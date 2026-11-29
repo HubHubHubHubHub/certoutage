@@ -280,8 +280,8 @@ extraction as:
 
 Also acknowledge the original [archive](https://doi.org/10.5281/zenodo.24450534)
 and the [Letter](https://hal.science/hal-05879102). Software DOI: [10.5281/zenodo.24509256](https://doi.org/10.5281/zenodo.24509256)
-(all versions; Zenodo gives each release its own DOI there, the 0.3.0 release
-being [10.5281/zenodo.24593641](https://doi.org/10.5281/zenodo.24593641)).
+(all versions; Zenodo gives each release its own DOI there, the 0.4.0 release
+being [10.5281/zenodo.24640179](https://doi.org/10.5281/zenodo.24640179)).
 Results computed with banks from the published set should also cite the
 data record [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633).
 
