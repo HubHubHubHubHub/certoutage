@@ -27,12 +27,18 @@ The public API is **exactly the names in `certoutage.__all__`, imported from
 | Results | `Enclosure` (with `as_dict`, `format`), `SNRDecision` (with the `contract` property), `ComparisonRow`, `ThresholdDifference` (with `format`), `Contract` |
 | Banks | `prepare`, `fetch_banks`, `PreparedBank` |
 | Exceptions | `CertoutageError`, `CertificationError`, `IntegrityError`, `BankNotAvailable`, `BankDownloadError` |
+| Type aliases | `Gain`, `Interference`, `Status`, `Scalar` |
 
 For each of these, the public part is:
 
-- for functions, methods and the input classes (`Model`, `Numerics`,
-  `SNRGrid`): the parameter names, the order of the parameters that can be
-  passed by position, and the default values;
+- for functions and methods: the parameter names, the order of the
+  parameters that can be passed by position, and the default values;
+- for the input classes: the field names and default values. `Model` and
+  `Numerics` are built with keyword arguments only (their field order is
+  not public); `SNRGrid(start, stop, step)` also accepts positions;
+- the type aliases: the values of `Gain`, `Interference` and `Status`, and
+  the types of `Scalar`. A value or a type may be added in a minor release
+  (a `match` over `Status` should keep a default case);
 - for every public dataclass (all are frozen): the names of the fields, and
   the documented meaning of each **read** field (see the table below);
 - the documented behaviour in [API.md](API.md) and [CONTRACT.md](CONTRACT.md),
@@ -72,9 +78,8 @@ Not public, and free to change in any release:
 
 - the modules `certoutage.api` and `certoutage.models`, which hold the
   implementation: import from `certoutage`, not from them. Their other
-  names (`DEFAULT_NUMERICS`, `DEFAULT_GRID`, `SIZES`, `N_RANGE`, `decimal`,
-  and the type aliases `Scalar`, `Gain`, `Interference`, `Status`) are
-  internal;
+  names (`DEFAULT_NUMERICS`, `DEFAULT_GRID`, `SIZES`, `N_RANGE`, `decimal`)
+  are internal;
 - every module or name that starts with an underscore, for instance
   `certoutage._fetch.MIRRORS` (the default bank locations, which
   [API.md](API.md) lists for information; choose a location with `url=` or
@@ -114,13 +119,15 @@ built-in exceptions:
 
 - `ValueError` for an argument whose value is invalid: outside the
   documented scope, an option that is not listed, a number given as a
-  boolean, a float where an exact integer is required, an unreadable number,
+  boolean (NumPy booleans included), a float where an exact integer is
+  required (`int` and NumPy integers are exact integers), an unreadable number,
   a URL or a directory of the wrong type, or a combination that is not
   covered (for instance Chernoff with m = 2).
 - `TypeError` for an argument that must be a certoutage object (`Model`,
   `Numerics`, `SNRGrid`, `SNRDecision`) or a boolean flag (`dry_run`,
-  `fetch`) and is not, and for a keyword argument that is not accepted
-  (as Python does, and for `d1` / `d2` in `Model.from_link`).
+  `fetch`) and is not, for a keyword argument that is not accepted (as
+  Python does, and for `d1` / `d2` in `Model.from_link`), and for an
+  argument passed by position where only a keyword is accepted.
 
 `fetch_banks` issues a `RuntimeWarning` when it preserves an existing valid
 bank whose bytes differ from the published set.
@@ -149,7 +156,7 @@ dependencies.
 
 **Major** (2.0.0): removing or renaming a public name, parameter or read
 field; changing a default; reordering positional parameters of a function
-or of an input class; changing the meaning of an option, a field or a
+or of `SNRGrid`; changing the meaning of an option, a field or a
 result; changing the exception class of a documented refusal (other than to
 a subclass); changing the layout of the bank store or the descriptor
 schema so that banks written by an earlier 1.x release are no longer found.
@@ -157,6 +164,7 @@ schema so that banks written by an earlier 1.x release are no longer found.
 **Minor** (1.1.0):
 
 - additions: names, keyword-only parameters whose default keeps the earlier
+  behaviour, fields of `Model` or `Numerics` whose default keeps the earlier
   behaviour, result fields, option values, a wider accepted scope;
 - deprecations (below);
 - numerical changes: an enclosure may become wider, declared in

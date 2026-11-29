@@ -22,12 +22,12 @@ def test_m1_rejects_inexact_grid_under_low_decimal_precision():
 
 def test_m1_exact_grid_is_used_with_decimal_rounding_trapped():
     expected = required_snr(Model(convention="C-INR"), 1, "1e-5",
-                            SNRGrid("1.0078125", "2.0078125", "0.5"))
+                            grid=SNRGrid("1.0078125", "2.0078125", "0.5"))
     with localcontext() as context:
         context.prec = 3
         context.traps[Inexact] = context.traps[Rounded] = True
         grid = SNRGrid("1.0078125", "2.0078125", "0.5")
-        actual = required_snr(Model(convention="C-INR"), 1, "1e-5", grid)
+        actual = required_snr(Model(convention="C-INR"), 1, "1e-5", grid=grid)
     assert (grid.start, grid.stop, grid.step) == (1 + 1 / 128, 2 + 1 / 128, .5)
     assert actual == expected
     for value in (actual.lower_db, actual.upper_db):

@@ -10,7 +10,7 @@ Update the records below in the same change.
 What is recorded here: public names; parameter names, kinds, defaults and
 annotations; return annotations; dataclass options (frozen, eq, order,
 unsafe_hash, match_args) and fields (name, order, default, annotation,
-keyword-only); the option and status values of the annotations; the keys of
+keyword-only); the type aliases; the option and status values of the annotations; the keys of
 Contract.parameters; the exception hierarchy and the class of a sample of
 refusals. Behaviour (the values actually emitted, the order of rows, the
 environment variables, the bank store) is checked by the rest of the suite.
@@ -18,6 +18,7 @@ environment variables, the bank store) is checked by the rest of the suite.
 from __future__ import annotations
 
 import dataclasses
+from decimal import Decimal, Inexact, Rounded, localcontext
 import inspect
 import pickle
 import typing
@@ -27,12 +28,16 @@ import pytest
 
 import certoutage
 from certoutage import (BankDownloadError, BankNotAvailable, CertificationError, CertoutageError, Contract,
-                        Enclosure, IntegrityError, Model, SNRDecision, ThresholdDifference, threshold_difference)
+                        Enclosure, IntegrityError, Model, Numerics, SNRDecision, ThresholdDifference,
+                        threshold_difference)
 
 REQUIRED = "<required>"
 NUMERICS = "Numerics(precision_bits=160, ppp_dft_power=18, bank_policy='auto')"
 GRID = "SNRGrid(start=-40.0, stop=96.0, step=0.0625)"
 EXCEPTIONS = {"CertoutageError", "CertificationError", "IntegrityError", "BankNotAvailable", "BankDownloadError"}
+# Type aliases of the annotations, with their values.
+ALIASES = {"Gain": ("exact", "eq3", "chernoff"), "Interference": ("PPP", "Gamma", "mean", "none"),
+           "Status": ("feasible", "excluded", "inconclusive"), "Scalar": (str, int, float, Decimal)}
 
 # Parameters: (name, kind, default, annotation); kind "pk" = positional or
 # keyword, "kw" = keyword-only, "var" = *args, "varkw" = **kwargs. Then the
@@ -46,7 +51,7 @@ FUNCTIONS = {
                ("gain", "kw", "'exact'", "Gain"), ("interference", "kw", "'PPP'", "Interference"),
                ("numerics", "kw", NUMERICS, "Numerics")), "Enclosure"),
     "required_snr": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
-                      ("target", "pk", REQUIRED, "Scalar"), ("grid", "pk", GRID, "SNRGrid"),
+                      ("target", "pk", REQUIRED, "Scalar"), ("grid", "kw", GRID, "SNRGrid"),
                       ("gain", "kw", "'exact'", "Gain"), ("interference", "kw", "'PPP'", "Interference"),
                       ("numerics", "kw", NUMERICS, "Numerics")), "SNRDecision"),
     "compare_approximations": ((("model", "pk", REQUIRED, "Model"), ("user", "pk", REQUIRED, "int"),
@@ -73,15 +78,17 @@ METHODS = {
                             ("fields", "varkw", REQUIRED, "Any")), "Model"),
     (Enclosure, "as_dict"): ((), "dict[str, float]"),
     (Enclosure, "format"): ((("scale", "kw", "1", "Scalar"), ("places", "kw", "4", "int")), "str"),
-    (ThresholdDifference, "format"): ((("places", "pk", "4", "int"),), "str"),
+    (ThresholdDifference, "format"): ((("places", "kw", "4", "int"),), "str"),
 }
 
 # (frozen, eq, order, unsafe_hash): identical for every public dataclass.
 DATACLASS_OPTIONS = (True, True, False, False)
 
-# Fields: (name, default, annotation); none is keyword-only, and
+# Fields: (name, default, annotation). Model and Numerics are keyword-only
+# (no __match_args__); in the other classes no field is keyword-only and
 # __match_args__ follows the field order. TEXT marks a default made of
 # human-readable text, which is not part of the API.
+KEYWORD_ONLY = {"Model", "Numerics"}
 TEXT = "<text>"
 FACTORY = "<factory>"
 DATACLASSES = {
@@ -145,8 +152,8 @@ def _signature(function):
 
 
 def test_public_names_are_exactly_recorded():
-    assert set(certoutage.__all__) == set(FUNCTIONS) | set(DATACLASSES) | EXCEPTIONS
-    assert len(certoutage.__all__) == len(set(certoutage.__all__)) == 23
+    assert set(certoutage.__all__) == set(FUNCTIONS) | set(DATACLASSES) | EXCEPTIONS | set(ALIASES)
+    assert len(certoutage.__all__) == len(set(certoutage.__all__)) == 27
     for name in certoutage.__all__:
         assert hasattr(certoutage, name), name
 
@@ -174,9 +181,10 @@ def test_dataclass_fields_and_options_are_recorded(name):
     recorded = DATACLASSES[name]
     fields = dataclasses.fields(cls)
     assert len(fields) == len(recorded)
-    assert cls.__match_args__ == tuple(f for f, *_ in recorded)
-    for field, (_, default_record, _) in zip(fields, recorded):
-        assert field.kw_only is False, field.name
+    keyword_only = name in KEYWORD_ONLY
+    assert cls.__match_args__ == (() if keyword_only else tuple(f for f, *_ in recorded))
+    for field in fields:
+        assert field.kw_only is keyword_only, field.name
     observed = []
     for field, (_, default_record, _) in zip(fields, recorded):
         if field.default is not dataclasses.MISSING:
@@ -192,6 +200,14 @@ def test_dataclass_fields_and_options_are_recorded(name):
 
 def test_decision_contract_is_a_property():
     assert isinstance(SNRDecision.__dict__["contract"], property)
+
+
+def test_type_aliases_are_recorded():
+    from certoutage import models
+    for name, values in ALIASES.items():
+        alias = getattr(certoutage, name)
+        assert alias is getattr(models, name)
+        assert typing.get_args(alias) == values, name
 
 
 def test_option_and_status_values_are_recorded():
@@ -278,6 +294,15 @@ REFUSALS = [
     ("Model(g='inf')", lambda: Model(g="inf"), ValueError),
     ("Model(R0=2)", lambda: Model(R0=2), ValueError),
     ("Model(foo=1)", lambda: Model(foo=1), TypeError),
+    ("Model(24)", lambda: Model(24), TypeError),
+    ("Numerics(192)", lambda: Numerics(192), TypeError),
+    ("Model(N=np.True_)", lambda: Model(N=np.True_), ValueError),
+    ("Model(m=np.True_)", lambda: Model(m=np.True_), ValueError),
+    ("Model(lam=np.True_)", lambda: Model(lam=np.True_), ValueError),
+    ("Model(d1=np.True_)", lambda: Model(d1=np.True_), ValueError),
+    ("Model(N=np.float64(24.0))", lambda: Model(N=np.float64(24.0)), ValueError),
+    ("Model(lam='1e-4001')", lambda: Model(lam="1e-4001"), ValueError),
+    ("Numerics(precision_bits=np.True_)", lambda: Numerics(precision_bits=np.True_), ValueError),
     ("Model.from_link(d1=1)", lambda: Model.from_link(d1=1), TypeError),
     ("Model.from_link(p1=0)", lambda: Model.from_link(p1=0), ValueError),
     ("Model.from_link(p1=None)", lambda: Model.from_link(p1=None), ValueError),
@@ -290,6 +315,7 @@ REFUSALS = [
     ("outage_enclosure(M, 3, 20)", lambda: certoutage.outage_enclosure(_M, 3, 20), ValueError),
     ("outage_enclosure(M, 1.0, 20)", lambda: certoutage.outage_enclosure(_M, 1.0, 20), ValueError),
     ("outage_enclosure(M, True, 20)", lambda: certoutage.outage_enclosure(_M, True, 20), ValueError),
+    ("outage_enclosure(M, np.True_, 20)", lambda: certoutage.outage_enclosure(_M, np.True_, 20), ValueError),
     ("outage_enclosure(M, 1, None)", lambda: certoutage.outage_enclosure(_M, 1, None), ValueError),
     ("outage_enclosure(M, 1, inf)", lambda: certoutage.outage_enclosure(_M, 1, float("inf")), ValueError),
     ("outage_enclosure(M, 1, '20dB')", lambda: certoutage.outage_enclosure(_M, 1, "20dB"), ValueError),
@@ -303,7 +329,9 @@ REFUSALS = [
     ("required_snr(M, 1, 0)", lambda: certoutage.required_snr(_M, 1, 0), ValueError),
     ("required_snr(M, 1, True)", lambda: certoutage.required_snr(_M, 1, True), ValueError),
     ("required_snr(grid=None)", lambda: certoutage.required_snr(_M, 1, "1e-3", grid=None), TypeError),
-    ("required_snr(grid=tuple)", lambda: certoutage.required_snr(_M, 1, "1e-3", (0, 10, 1)), TypeError),
+    ("required_snr(grid=tuple)", lambda: certoutage.required_snr(_M, 1, "1e-3", grid=(0, 10, 1)), TypeError),
+    ("required_snr(M, 1, t, SNRGrid())", lambda: certoutage.required_snr(_M, 1, "1e-3", certoutage.SNRGrid()),
+     TypeError),
     ("compare_approximations(grid=None)",
      lambda: certoutage.compare_approximations(_M, 1, "1e-3", grid=None), TypeError),
     ("compare_approximations(M, 1, 2)", lambda: certoutage.compare_approximations(_M, 1, 2), ValueError),
@@ -322,7 +350,9 @@ REFUSALS = [
     ("Enclosure.format(scale=True)", lambda: _E.format(scale=True), ValueError),
     ("Enclosure.format(places=True)", lambda: _E.format(places=True), ValueError),
     ("Enclosure.format(places=2.0)", lambda: _E.format(places=2.0), ValueError),
-    ("ThresholdDifference.format(-1)", lambda: ThresholdDifference(0.0, 1.0).format(-1), ValueError),
+    ("ThresholdDifference.format(places=-1)", lambda: ThresholdDifference(0.0, 1.0).format(places=-1), ValueError),
+    ("ThresholdDifference.format(2)", lambda: ThresholdDifference(0.0, 1.0).format(2), TypeError),
+    ("Enclosure.format(places=np.True_)", lambda: _E.format(places=np.True_), ValueError),
     ("prepare(None)", lambda: certoutage.prepare(None), TypeError),
     ("prepare(gain='x')", lambda: certoutage.prepare(_M, gain="x"), ValueError),
     ("prepare(dry_run=1)", lambda: certoutage.prepare(_M, dry_run=1), TypeError),
@@ -330,6 +360,7 @@ REFUSALS = [
     ("prepare(Model(m=2), gain='chernoff')", lambda: certoutage.prepare(Model(m=2), gain="chernoff"), ValueError),
     ("fetch_banks()", lambda: certoutage.fetch_banks(), ValueError),
     ("fetch_banks(True)", lambda: certoutage.fetch_banks(True), ValueError),
+    ("fetch_banks(np.True_)", lambda: certoutage.fetch_banks(np.True_), ValueError),
     ("fetch_banks(7)", lambda: certoutage.fetch_banks(7), ValueError),
     ("fetch_banks('8')", lambda: certoutage.fetch_banks("8"), ValueError),
     ("fetch_banks(8, timeout=0)", lambda: certoutage.fetch_banks(8, timeout=0), ValueError),
@@ -360,3 +391,56 @@ def test_threshold_difference_refuses_other_objects_with_type_error():
         threshold_difference(None, None)
     with pytest.raises(TypeError, match="SNRDecision"):
         threshold_difference(ThresholdDifference(0.0, 1.0), ThresholdDifference(0.0, 1.0))
+
+
+@pytest.mark.parametrize("spelling", ["0.1", "0.10", "0.1000", 0.1, Decimal("0.100"), "1e-1", "1E-1"])
+def test_lam_is_canonical(spelling):
+    model = Model(lam=spelling)
+    assert model == Model() and hash(model) == hash(Model()) and model.lam == "0.1"
+    with localcontext() as context:
+        context.prec = 1
+        context.traps[Inexact] = context.traps[Rounded] = True
+        assert Model(lam=spelling) == Model()
+
+
+@pytest.mark.parametrize("spellings, canonical", [
+    (("1", 1, 1.0, "1.00", "1E0"), "1"),
+    (("10", 10, 10.0, "1e1", "1E+1", "10.000"), "10"),
+    (("0", 0, 0.0, -0.0, "-0", "0.000", "0E+5"), "0"),
+    (("0.5", "0.50", 0.5), "0.5"),
+    (("1e-7", "0.0000001", "1.0E-7"), "1E-7"),
+    (("0.30000000000000004",), "0.30000000000000004"),
+    (("0.1000000000000000000000000001",), "0.1000000000000000000000000001"),
+    (("1e-500", "1.000E-500"), "1E-500"),
+])
+def test_lam_spellings_give_one_model(spellings, canonical):
+    models = [Model(lam=spelling) for spelling in spellings]
+    assert {model.lam for model in models} == {canonical}
+    assert len(set(models)) == 1
+
+
+def test_lam_spelling_does_not_change_the_contract():
+    assert certoutage.floor(Model(lam="0.10"), 1) == certoutage.floor(Model(), 1)
+    assert (certoutage.largest_interferer_bound(Model(lam="1.00"), 1)
+            == certoutage.largest_interferer_bound(Model(lam=1), 1))
+
+
+@pytest.mark.parametrize("integer", [np.int64, np.int32, np.uint8, np.int16])
+def test_numpy_integers_are_accepted_as_int(integer):
+    model = Model(N=integer(24), m=integer(1), d2=integer(160), g=integer(1))
+    assert model == Model() and hash(model) == hash(Model())
+    assert type(model.N) is int and type(model.m) is int
+    numerics = Numerics(precision_bits=integer(160), ppp_dft_power=integer(18))
+    assert numerics == Numerics() and type(numerics.precision_bits) is int
+    assert certoutage.floor(model, integer(1)) == certoutage.floor(Model(), 1)
+    assert _E.format(places=integer(2)) == _E.format(places=2)
+    assert ThresholdDifference(0.0, 1.0).format(places=integer(2)) == "[0.00, 1.00]"
+
+
+def test_numpy_integer_sizes_reach_fetch_banks(monkeypatch, tmp_path):
+    # The size check accepts numpy integers; the call then fails only on the
+    # empty local directory, never on the size.
+    with pytest.raises(BankDownloadError):
+        certoutage.fetch_banks(np.int64(8), directory=tmp_path / "absent")
+    with pytest.raises(ValueError, match="timeout"):
+        certoutage.fetch_banks(np.int64(8), timeout=np.float64("nan"))

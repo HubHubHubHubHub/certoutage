@@ -10,12 +10,15 @@ representation for strict JSON when a threshold is censored).
 
 ## Model and calculation
 
-`Model(N=24, lam="0.1", eta=4, convention="C-TX", m=1, R0=1,
-d1="80/3", d2=160, g=1)` validates the
+`Model(*, N=24, lam="0.1", eta=4, convention="C-TX", m=1, R0=1,
+d1="80/3", d2=160, g=1)`, built with keyword arguments only, validates the
 scope documented in the README (Scope). Real parameters are read through
 their decimal representation: use strings to state an intended decimal
-number exactly. Booleans, NaN, infinities (except d1/d2 as below) and
-uncovered cases are rejected.
+number exactly. Exact integers (`N`, `m`, `user`, the sizes of
+`fetch_banks`, `precision_bits`, `ppp_dft_power`, `places`) are `int` or
+NumPy integers, stored as `int`; floats, even integral ones, are rejected.
+Booleans (NumPy booleans included), NaN, infinities (except d1/d2 as
+below) and uncovered cases are rejected.
 The parameter `m` describes the two elementary powers, not a Gamma
 approximation of the total gain.
 
@@ -25,7 +28,10 @@ written exactly as `"inf"` or `math.inf`. g is zero or in [10⁻¹², 10¹²].
 These three fields accept `int`, `Fraction`, `Decimal`, decimal or `"p/q"`
 strings, and floats read by their shortest decimal representation. They are
 stored as reduced rational strings (`"26.5"` becomes `"53/2"`), or `"inf"`.
-R0 stays 1 and `lam` remains λ′R0². `eta` accepts exact decimal strings,
+R0 stays 1 and `lam` remains λ′R0², stored as a canonical decimal string
+(`"0.10"` and `0.1` give `"0.1"`, `10.0` and `"1e1"` give `"10"`, any zero
+gives `"0"`; very small values keep the scientific form, `"1E-7"`), so that
+models differing only in the spelling of `lam` are equal. `eta` accepts exact decimal strings,
 `int`, `Decimal`, and floats read by their shortest decimal spelling, in
 [2.1, 8]. Rational strings such as `"7/2"` are rejected. Values exactly 3
 or 4 are stored as those integers (`3.0`, `"3.00"` and `Decimal("3")`
@@ -42,7 +48,7 @@ information. At eta=3,4 the
 explicit paths, banks and contract notes are unchanged.
 
 Before exact conversion to a fraction, nonzero decimal inputs must have
-adjusted exponent in [-4000, 4000]. This applies to link inputs, eta,
+adjusted exponent in [-4000, 4000]. This applies to link inputs, eta, lam,
 `SNRGrid` and `Enclosure.format(scale=...)`. Zero spellings such as
 `"0e-1000000000"` pass where zero is admissible. Rational `"p/q"` strings
 retain their separate parsing path and Python's integer digit limit.
@@ -66,8 +72,8 @@ Below its range the lower bound is 0; above it the upper bound is 1.
 No new signal bank is generated. The narrower m=2,3 bank range may give
 wide intervals and `inconclusive` decisions after rescaling.
 
-`Numerics(precision_bits=160, ppp_dft_power=18, bank_policy="auto")` controls
-the calculations of a query. `bank_policy="fresh"` regenerates the PPP or
+`Numerics(*, precision_bits=160, ppp_dft_power=18, bank_policy="auto")`, built
+with keyword arguments only, controls the calculations of a query. `bank_policy="fresh"` regenerates the PPP or
 Gamma distribution; the signal bank is still the provided or prepared one. From 160 to
 1024 bits and M from 2^12 to 2^20 are accepted. An insufficient grid widens
 the intervals. Larger choices use more memory and time.
@@ -83,7 +89,11 @@ and largest-interferer bound are analytically [0,0] for finite d.
 The `gain` options are `exact`, `eq3` and `chernoff`; `interference` is
 `PPP`, `Gamma`, `mean` or `none`. The public name `eq3` avoids saying
 "gauss" without naming the comparator. The historical internal identifiers
-`gauss` and `GAMMA` do not appear as public method names.
+`gauss` and `GAMMA` do not appear as public method names. The annotations
+use the exported type aliases `Gain`, `Interference`, `Status` (literal
+types of these values) and `Scalar` (`str | int | float | Decimal`); note
+that `Contract.parameters` records `interference="J_max"` for
+`largest_interferer_bound`, a value outside `Interference`.
 
 `Enclosure.as_dict()` returns the raw floats. `format(scale="1e-5",
 places=4)` divides the interval by the scale and rounds **outward**: it
@@ -94,7 +104,7 @@ the first two rows with four, as in the manuscript.
 
 ## Dimensioning
 
-`required_snr(model, user, target, grid=SNRGrid(), *, gain="exact",
+`required_snr(model, user, target, *, grid=SNRGrid(), gain="exact",
 interference="PPP", numerics=Numerics())` accepts 0 < target < 1.
 `SNRGrid(start=-40, stop=96, step="0.0625")` is explicit; all its parameters
 are multiples of 1/128 dB, and stop-start is a multiple of the step.

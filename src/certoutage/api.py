@@ -11,7 +11,7 @@ import numpy as np
 from flint import arb, arb_mat
 
 from .models import (Model, Numerics, SNRGrid, Scalar, Gain, Interference, Contract,
-                     Enclosure, SNRDecision, ComparisonRow, ThresholdDifference, decimal)
+                     Enclosure, SNRDecision, ComparisonRow, ThresholdDifference, decimal, _integer)
 from . import _runtime as rt, _banks
 from ._banks import CertificationError, _certifying
 from ._generate_gain import generation_scope
@@ -27,12 +27,14 @@ _KINDS = {"PPP": "PPP", "Gamma": "GAMMA", "mean": "mean", "none": "none"}
 
 
 def _validate(model: Model, user: int, gain: Gain, interference: Interference,
-              numerics: Numerics) -> None:
+              numerics: Numerics) -> int:
+    """Check the common arguments; return user as an int."""
     if not isinstance(model, Model):
         raise TypeError("model must be a Model")
     if not isinstance(numerics, Numerics):
         raise TypeError("numerics must be a Numerics")
-    if type(user) is not int or user not in (1, 2):
+    index = _integer(user)
+    if index is None or index not in (1, 2):
         raise ValueError("user must be the integer 1 or 2")
     # Strings first: an unhashable value must give this error, not a TypeError.
     if not isinstance(gain, str) or gain not in _METHODS:
@@ -40,6 +42,7 @@ def _validate(model: Model, user: int, gain: Gain, interference: Interference,
     if not isinstance(interference, str) or interference not in _KINDS:
         raise ValueError("interference must be 'PPP', 'Gamma', 'mean' or 'none'")
     generation_scope(gain, model.m, model.N)
+    return index
 
 
 def _quantity(gain: Gain, interference: Interference) -> str:
@@ -137,7 +140,7 @@ def outage_enclosure(model: Model, user: int, snr_db: Scalar, *, gain: Gain = "e
     Eq. (3), Gamma and mean certify their comparator models only.
     For Chernoff, the interval encloses the propagated upper bound, not the outage.
     """
-    _validate(model, user, gain, interference, numerics)
+    user = _validate(model, user, gain, interference, numerics)
     db = decimal(snr_db, "snr_db")
     if not -1000 <= db <= 1000:
         raise ValueError("snr_db must lie in [-1000, 1000] dB; use floor for infinite SNR")
@@ -150,15 +153,15 @@ def outage_enclosure(model: Model, user: int, snr_db: Scalar, *, gain: Gain = "e
 def floor(model: Model, user: int, *, gain: Gain = "exact",
           interference: Interference = "PPP", numerics: Numerics = DEFAULT_NUMERICS) -> Enclosure:
     """Certified floor at infinite SNR. C-INR: zero for a feasible link."""
-    _validate(model, user, gain, interference, numerics)
+    user = _validate(model, user, gain, interference, numerics)
     _require_ready(model, gain, interference)
     with rt.arithmetic(numerics.precision_bits):
         return _evaluate(model, user, None, gain, interference, numerics)
 
 
 @_certifying
-def required_snr(model: Model, user: int, target: Scalar, grid: SNRGrid = DEFAULT_GRID,
-                 *, gain: Gain = "exact", interference: Interference = "PPP",
+def required_snr(model: Model, user: int, target: Scalar, *, grid: SNRGrid = DEFAULT_GRID,
+                 gain: Gain = "exact", interference: Interference = "PPP",
                  numerics: Numerics = DEFAULT_NUMERICS) -> SNRDecision:
     """Threshold in dB: last excluded point / first certified feasible point.
 
@@ -166,7 +169,7 @@ def required_snr(model: Model, user: int, target: Scalar, grid: SNRGrid = DEFAUL
     bound of the floor to lie strictly above the target. Chernoff never
     excludes the physical model. Undecided points are kept.
     """
-    _validate(model, user, gain, interference, numerics)
+    user = _validate(model, user, gain, interference, numerics)
     p = decimal(target, "target")
     if not 0 < p < 1:
         raise ValueError("target must lie in the open interval (0, 1)")
@@ -231,7 +234,7 @@ def largest_interferer_bound(model: Model, user: int, *, numerics: Numerics = DE
     The central cases use the provided, integrity-checked certificates.
     In C-INR, returns the infinite-SNR limit: zero for a feasible link.
     """
-    _validate(model, user, "exact", "PPP", numerics)
+    user = _validate(model, user, "exact", "PPP", numerics)
     _require_ready(model, "exact", largest=True)
     d = model.d1 if user == 1 else model.d2
     assumptions = _assumptions(model)
@@ -298,7 +301,7 @@ def compare_approximations(model: Model, user: int, target: Scalar, *,
     )
     rows = []
     for label, gain, interference in settings:
-        decision = required_snr(model, user, target, grid, gain=gain,
+        decision = required_snr(model, user, target, grid=grid, gain=gain,
                                 interference=interference, numerics=numerics)
         rows.append(ComparisonRow(label, decision.floor, decision))
     if rows[0].decision.status == "excluded":

@@ -7,6 +7,7 @@ from importlib.resources import files
 from io import BytesIO
 import json
 import math
+import numbers
 import os
 from pathlib import Path
 import re
@@ -18,7 +19,7 @@ import warnings
 from . import _banks
 from ._banks import BankNotAvailable, IntegrityError
 from ._prepare import PreparedBank, prepare
-from .models import Model
+from .models import Model, _integer
 
 BANK_SET_SHA256 = "9be6b78b5e63ac2a422a05f8ec90505a26912a55bda688a43a503f46b45d2a61"
 # Published copies of the pinned set, tried in order on transport errors only:
@@ -297,8 +298,8 @@ def fetch_banks(*sizes: int | Model, url: str | None = None,
     """
     if not sizes:
         raise ValueError("Supply at least one size; use fetch_banks(*range(8, 65)) for the whole set")
-    values = [item.N if isinstance(item, Model) else item for item in sizes]
-    if any(type(N) is not int or not 8 <= N <= 64 for N in values):
+    values = [item.N if isinstance(item, Model) else _integer(item) for item in sizes]
+    if any(N is None or not 8 <= N <= 64 for N in values):
         raise ValueError("Bank sizes must be exact integers in [8, 64] or Model instances")
     if url is not None and directory is not None:
         raise ValueError("url and directory are mutually exclusive")
@@ -306,7 +307,10 @@ def fetch_banks(*sizes: int | Model, url: str | None = None,
         raise ValueError("url must be a string (an HTTPS location or a {file} template)")
     if directory is not None and not isinstance(directory, (str, os.PathLike)):
         raise ValueError("directory must be a path (str or os.PathLike)")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+    if isinstance(timeout, bool) or not isinstance(timeout, numbers.Real):
+        raise ValueError("timeout must be a finite positive number of seconds")
+    timeout = float(timeout)
+    if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite positive number of seconds")
     if directory is None and os.environ.get("CERTOUTAGE_OFFLINE", "0") not in ("", "0"):
         raise BankDownloadError("CERTOUTAGE_OFFLINE forbids downloads; use directory= for local files")

@@ -1,6 +1,6 @@
 """Numerical certificates for the thermal RIS-NOMA model of the Letter."""
 from .models import (Model, Numerics, SNRGrid, Contract, Enclosure, SNRDecision,
-                     ComparisonRow, ThresholdDifference)
+                     ComparisonRow, ThresholdDifference, Gain, Interference, Scalar, Status)
 from .api import (outage_enclosure, floor, required_snr, compare_approximations,
                   largest_interferer_bound, threshold_difference, clear_cache)
 from ._banks import CertoutageError, CertificationError, IntegrityError, BankNotAvailable
@@ -15,4 +15,4 @@ __all__ = ["Model", "Numerics", "SNRGrid", "Contract", "Enclosure", "SNRDecision
            "required_snr", "compare_approximations", "largest_interferer_bound",
            "threshold_difference", "clear_cache", "IntegrityError",
            "prepare", "PreparedBank", "BankNotAvailable", "fetch_banks", "BankDownloadError",
-           "CertoutageError", "CertificationError"]
+           "CertoutageError", "CertificationError", "Gain", "Interference", "Scalar", "Status"]

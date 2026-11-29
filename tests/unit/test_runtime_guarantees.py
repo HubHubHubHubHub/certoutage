@@ -124,7 +124,7 @@ def test_display_of_threshold_differences_ignores_decimal_traps():
     with localcontext() as context:
         context.traps[Inexact] = context.traps[Rounded] = True
         assert ThresholdDifference(1 / 3, 2 / 3).format() == "[0.3333, 0.6667]"
-        assert ThresholdDifference(-1 / 128, 1 / 128).format(2) == "[-0.01, 0.01]"
+        assert ThresholdDifference(-1 / 128, 1 / 128).format(places=2) == "[-0.01, 0.01]"
 
 
 @pytest.mark.parametrize("model", [Model(convention="C-INR", lam="0.1"), Model(convention="C-INR", lam=0, m=2),

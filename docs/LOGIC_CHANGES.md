@@ -623,3 +623,33 @@ after outputs of every test were compared in both test configurations
   these were checked only when a transfer was attempted, so an invalid
   location was silently accepted when everything was installed. A refused
   location is no longer wrapped in a second "Cannot fetch" message.
+
+Second part, after an arbitration of the remaining API choices: argument
+binding and input normalization only, no numerical path changes.
+
+- `models.py`: `Model` and `Numerics` are `kw_only` dataclasses;
+  `__post_init__`, equality, hashing, `replace` and pickling are unchanged.
+  `ThresholdDifference.format` takes `places` by keyword only. New private
+  `_integer`: a `numbers.Integral` that is not a boolean (`bool` or
+  `numpy.bool_`) is converted by `operator.index`, an exact conversion, and
+  stored as `int` in `N`, `m`, `precision_bits`, `ppp_dft_power`; `places`
+  and the integer link inputs read through `_fraction` use it too, and
+  `decimal` refuses `numpy.bool_` explicitly (it failed before by accident,
+  on `Decimal("True")`). Every value accepted before is stored as before.
+  New private `_plain`: `lam` is stored as a unique spelling of its exact
+  decimal value, built from `Decimal.as_tuple` and `str`, which read no
+  decimal context (`Decimal.normalize` would round to the context
+  precision). `lam` is read only through `arb(model.lam)`,
+  `Decimal(model.lam)` and `float(...)`, which give identical values for two
+  spellings of one decimal (checked at 160 bits, and end to end in
+  `float.hex` for PPP, Gamma, mean, generated PPP and the largest-interferer
+  bound); the archived banks and certificates are chosen by exact `Decimal`
+  equality, so their choice is unchanged. `lam` now goes through `_bounded`
+  after the range check: a nonzero value below 1e-4000 is refused.
+- `api.py`: `grid` is keyword-only in `required_snr`, and the internal call
+  of `compare_approximations` passes it by keyword; `_validate` returns
+  `user` as an `int` (through `_integer`), and the four callers use it.
+- `_fetch.py`: sizes go through `_integer`; `timeout` accepts any
+  `numbers.Real` that is not a boolean, converted by `float`.
+- `_runtime.py`: the one positional construction of `Numerics` passes
+  keywords.
