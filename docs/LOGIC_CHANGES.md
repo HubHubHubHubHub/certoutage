@@ -622,7 +622,9 @@ after outputs of every test were compared in both test configurations
   `BankDownloadError`, all before reading the bank set or the store; before,
   these were checked only when a transfer was attempted, so an invalid
   location was silently accepted when everything was installed. A refused
-  location is no longer wrapped in a second "Cannot fetch" message.
+  location is no longer wrapped in a second "Cannot fetch" message; a
+  refused redirect target, which names only the target, is still wrapped,
+  so the message names the location asked for and keeps its cause.
 
 Second part, after an arbitration of the remaining API choices: argument
 binding and input normalization only, no numerical path changes.

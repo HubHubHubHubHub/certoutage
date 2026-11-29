@@ -172,9 +172,10 @@ def _verified_file(pin: dict, locations: tuple[str, ...], directory: Path | None
             # Yield outside the transport handler: installation errors must not
             # turn into retries against another mirror.
         except transport_errors as error:
-            if isinstance(error, BankDownloadError):
-                last = error            # already names the location; do not wrap it twice
+            if isinstance(error, BankDownloadError) and str(error).startswith(f"Cannot fetch {location}:"):
+                last = error            # already names this location; do not wrap it twice
             else:
+                # A redirect target refused by the handler names only the target: keep the location asked for.
                 last = _transport_error(location, error)
                 last.__cause__ = error
             failures.append(str(last))
