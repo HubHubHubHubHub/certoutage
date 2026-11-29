@@ -313,3 +313,267 @@ unchanged. No existing test is changed; new tests
 `unit/test_real_eta.py::test_trivial_regime_above_the_aliasing_threshold`
 and `::test_lambda_window_near_two`. A before/after capture of the suite
 is compared by `float.hex` (session S19b).
+
+
+## Ported gain and signal generators (27 November 2026, 0.4.0)
+
+`_generate_gain.py` ports the Rayleigh inversion and the signal-bank point
+loop with their original arithmetic order. It imports the existing Laplace
+transform, outward transport and tightening, and reuses the grouped prefix
+construction and dot product, with the signal generator's own 0.004/2e-10
+stopping rule and 40 dB dispatch. The generated gain bank has only `exact`
+and `gauss`; `gamma` and `gg` are not ported. Those arrays in the embedded
+N=8 and N=64 gain banks are inherited and unused. Explicit ValueError guards
+require M even and M >= N; the period uses isqrt(N-1)+1 for exact ceil(sqrt(N)).
+Entries own a restoring Arb context through a local runtime import, avoiding
+an import cycle. Signal partitions are explicit, with complete disjoint
+coverage required before final monotone tightening. No public API, bank,
+fixture, cache behavior or vendor source changes.
+
+Local comparisons against disposable historical copies at M=2^12 and 2^14
+agree byte for byte on the six common arrays at N=8,12,24,64, including both
+historical evaluation orders. Sixty-five raw signal points agree with the
+historical loop and the embedded N=8 bank. Independent Bessel-density
+quadrature includes an explicit bound near the nonanalytic origin and on
+the infinite tail. A complete eight-size local replay (Python 3.12.3,
+python-flint 0.9.0, NumPy 2.5.3) matched all six common gain arrays and all
+three signal arrays. Gain files at N=12,20,24,48 and every signal file matched
+the original uncompressed file hashes; the four six-array gain files differ
+from their ten-array originals as expected. Signal arrays also matched the
+package banks. The comparator accepted all references and detected a
+single-ulp change. Ten targeted generator mutations were detected. A second
+replay of the eight sizes on Linux (one core per size, Python 3.12.3,
+python-flint 0.9.0, NumPy 2.5.3), with the final code including the thermal
+correction below, gave the same result for every array and file. Costs are
+recorded in REGENERATION.md.
+
+
+## Thermal cell containing −κ (27 November 2026, 0.4.0)
+
+`thermal_levels` sets the minimum of |kappa+z| to zero on every closed cell
+containing -kappa. Other extrema come from exact rational endpoint values,
+rounded downward for minima and upward for maxima. A proved binary64 fast
+path keeps the historical arithmetic for short dyadic shifts and the common
+grid: sums have denominator dividing 8192 and at most 53 significant bits.
+Masses and their Arb operation order are unchanged. Internal signal entries
+accept only a nonnegative Fraction, default 10; normalization is the integer
+101 at that default, otherwise the exact 1+kappa^2 (an integer when possible,
+Arb numerator/denominator otherwise). No new public API parameter is exposed.
+
+The runtime thermal adapter now calls this helper at Fraction(10), while its
+point amplitude retains 101. Both file-reading vendor constructors are off
+all runtime/generator paths: the runtime constructor fully replaces its
+parent and never calls super().__init__; the new generator owns in-memory
+rectangles. Vendor files remain unchanged. Tests replace both vendor
+constructors by failures to check that they are unreachable, verify all
+default grid extrema and masses byte for byte at J=9 through 13, and bound
+non-dyadic extrema independently with Fraction on the full J=9 grid and a
+sample at J=13. Closed-cell checks cover both neighbors when the shift is a
+node. For kappa=5/2, as for 10, the old minimum was already zero at that node;
+7/3 and 1/3 exhibit the positive old minimum inside a crossing cell.
+
+
+Two further mutations, restoring the positive crossing-cell minimum and
+rounding minima to nearest, were detected. Ten public-query captures retain
+identical float.hex bounds before the port, after the port and after this
+correction. A search at kappa=7/3 over 386 grid points from 0 to 96 dB found
+no disjoint numerical witness between the old and new output intervals;
+this is not an exhaustive search. The independent exact cell-extrema checks
+remain the direct test of the correction. Monte Carlo at nondefault shifts
+is outside this change.
+
+
+## Ported integer Nakagami generation (27 November 2026, 0.4.0)
+
+The new pure `_nakagami` kernel and the separate m=2,3 path in
+`_generate_gain` preserve the operations of the historical T20 amplitude
+inversion. In particular, they retain the integer recurrence at index 2m-1,
+`variation(m)`, `mu(m)**2`, and the original NPZ key order. The Rayleigh
+kernel, thermal levels and signal point loop are unchanged. The Nakagami
+thermal path always groups rectangles, on 1025 nodes from -32 to 32 dB,
+using the historical 0.008 relative or 1e-9 absolute stopping criterion.
+It stores raw bounds, without final tightening or saved levels. Merged
+matrices retain the historical Fortran memory order: this affects NPZ
+serialization but not C-order array bytes. The prescribed compressed
+container matches the original Linux hash or the archived recompression
+hash on the local platform. The comparator accepts either authenticated
+container and records both identities separately. The thermal
+cell correction at kappa=10 changes no historical bytes.
+
+Twelve isolated historical inversions at M=2^12 or 2^14, for m=2,3 and
+N=8,21,64, matched all seven arrays, including scalar m. Thermal checks
+matched 68 raw points per m. Independent Acb density integrals include
+explicit bounds at the logarithmic origin and at infinity, using extra
+precision for large-argument Bessel cancellation. The forward derivative
+at zero uses E[V^2]=1 to bound its remainder. Independent critical-point
+brackets check the variation majorant for m=1,2,3; complex density integrals
+also check the frequency bound. Full-size replay results and costs are in
+REGENERATION.md.
+
+
+## Ported Rayleigh Chernoff generation (27 November 2026, 0.4.0)
+
+`_chernoff` replaces only the noncertifying initial root guess: binary64
+bisection and `math.lgamma` need no optional optimizer. The Arb moments,
+near-t=2 series and remainder, sign checks, nine possible bracket widths,
+and exponential endpoints retain the historical operations. Uncertified
+signs raise ArithmeticError, including under optimized Python. Moment
+coefficients are constructed at the caller's precision. The private
+`_guess` hook exists solely for historical controls; it cannot bypass signs.
+The dictionary returned by `chernoff_arrays` contains only the five bank
+arrays; root count and maximum bracket width are in its separate
+`diagnostics` attribute.
+
+The initial guess can change bank bytes, so the default comparison is
+nodewise interval overlap, with endpoint-relative differences recorded.
+Injecting the historical optimizer on the same platform matches an isolated
+historical replay byte for byte. On the local platform, that historical
+replay itself differs by a few last-bit values from the shipped gain banks;
+this is distinct from a change to the certifying formula. The full-size
+Linux results are recorded in REGENERATION.md. The comparator accepts the
+references themselves and detects one-ulp byte changes and disjoint
+one-ulp intervals. A known exact minimizer at t=2 independently checks the
+orientation of both exponential bounds.
+
+The Chernoff thermal path always groups at 1/32 dB, with the 0.004 or 2e-10
+criterion. Explicit merging rejects missing or repeated indices and invalid
+bounds, applies the historical monotone accumulations, then takes the lower
+endpoint from the right and upper endpoint from the left at 1/128 dB.
+This remains a propagated comparator, never a two-sided outage certificate.
+
+
+## Complete generation scope (27 November 2026, 0.4.0)
+
+`generation_scope` accepts exact/eq3 for integer m=1,2,3 and integer N=8..64,
+and Chernoff for m=1 only. Booleans, nonintegers, other m/N, and unported
+gamma/gg gain names raise ValueError. Its descriptor lists banks, generating
+functions, arguments, shared inputs and every calculation path. The
+current Chernoff runtime adapters also load ordinary Rayleigh banks, and
+J_max needs the exact signal bank; these dependencies are included rather
+than left implicit. The J_max distribution depends on lambda and eta,
+not N or m; the latter enter through SIG. Central MINORANTS certificates
+are optional previously computed results, not a prerequisite for a new N.
+The public API, its validation and its cache/bank access remain unchanged.
+
+
+## Explicit useful-gain preparation (28 November 2026, 0.4.0)
+
+Model accepts exact integer N in [8, 64]; construction remains pure. Chernoff
+validation delegates to generation_scope (m=1 only). The route stays direct
+only at the historical embedded-gain cases without interference, and uses
+SIG otherwise; J_max still uses exact SIG and the existing central certificates.
+The new _prepare module supplies an explicit offline dependency plan and
+preparation step. Queries check availability before constructing an environment
+and never generate missing useful-gain banks implicitly.
+
+Schema-1 generated identities contain logical name, N, m, 160 bits, applicable
+power/stride, and, for thermal banks, thermal_ratio="10" and the exact input
+file digests. Small added adapters pass Fraction(10) to the unchanged thermal
+kernels. The source digest is pinned, with initial GENERATION_VERSION="1".
+Generated loading checks identity, digest, byte count and array structure.
+Embedded entries take priority. Atomic writes and immutable arrays retain
+the existing store semantics. Contracts label a locally prepared read bank
+as generated-banks, with stored-name receipts and descriptor versions;
+PPP/Gamma environments retain their on-demand calculation.
+
+No numerical kernel, bundled bank, fixture or manifest changes. The thermal
+ratio remains fixed in Model and Contract.parameters. The ten captured
+regression cases retain identical float.hex results and contracts. Offline
+plumbing tests, an opt-in forced m=3,N=8 reproduction and forced cluster
+comparisons exercise the integration; Chernoff comparisons use overlap
+because its binary64 initial root guess is noncertifying and machine dependent.
+
+
+## Explicit verified bank retrieval (28 November 2026, 0.4.0)
+
+The new `_fetch` module installs the precomputed bank set only on explicit
+`fetch_banks` or `prepare(fetch=True)` calls. The package pins the exact
+BANK_SET.json bytes and every archive/member digest and size. Transport uses
+verified TLS, loopback HTTP for local mirrors, bounded streaming and at most
+five validated redirects. Every archive member is checked before any member
+is installed, using extractfile without extraction filters. Transport errors
+may try another configured mirror; integrity errors stop immediately. Neither
+error falls back to calculation. Temporary transfers are always removed.
+
+Generated-store pairs retain schema 1 and bank-then-descriptor commit order.
+Valid existing banks are preserved even when local Chernoff bytes differ;
+corruption is refused. The final preparation plans must make all seven
+supported combinations ready, or identify missing banks and input conflicts.
+The fetched origin supplies missing package copies under the same embedded
+manifest pins, retaining every receipt, note, source and numerical contract.
+A private scoped withholding hook tests that release path. Package files
+still have priority. At that stage all banks remained in the wheel; the
+following distribution change removes the five large files. The ordered
+mirrors are the Zenodo data record 10.5281/zenodo.24630633 and the GitHub
+release `bankset-2026-11-28`; all 64 served files match the pinned digests.
+
+The certifying kernels are unchanged. Ten captured regression cases retain
+identical float.hex results and contracts. Local HTTP tests cover transport,
+corruption, forged archives, offline behavior and preservation; default tests
+reject twelve security mutations. Real-deposit controls check N=8,21,63 with
+and without package copies, and a local TLS control verifies both certificate
+rejection and explicit CA trust. The full suite also runs under python -O.
+
+
+## Small distributions and explicit large-bank installation (28 November 2026, 0.4.0)
+
+The source tree, wheel and sdist no longer contain m1_N8.npz, m1_N64.npz,
+m2_N8.npz, m3_N8.npz or commun.npz. Their historical and published digests
+remain unchanged in MANIFEST.json and BANK_SET.json. Existing resolution
+already selects a verified fetched copy when a package file is absent;
+no numerical kernel, API, route, descriptor or contract changes. One
+refusal moves earlier: `prepare` now raises `BankNotAvailable` before any
+generation when a pinned input that is never calculated locally (the common
+bank) is not installed, instead of after the useful-gain calculation; the
+message names `fetch_banks(N)` with its download size, or `fetch=True`. The wheel was 5,236,029 bytes at this change, under a checked
+ceiling of 6 MB. The
+sdist retains the small data, tests with their unchanged fixtures, and docs.
+
+Table II, Figure 1 and all PPP regressions run from the wheel alone. Table I
+and the direct no-interference routes require explicit fetch_banks(8, 64).
+The common bank is also needed by local thermal-bank generation. Dry-run
+plans now report that missing shared input explicitly; they still perform
+no calculation or writes. (At this change its estimate was (0, 0); since the
+0.4.0 release review it is None, see the next section.)
+
+The remote_banks marker covers the cases that need these files, including
+reference fixtures. Test sources are verified before use and independently
+copied into redirected caches. Missing files skip only these marked cases;
+CERTOUTAGE_REQUIRE_BANKS=1 rejects missing files and any marked skip. CI
+runs both wheel-only offline tests and the full bank-dependent suite with
+an Actions cache. Existing real-network and local-deposit opt-ins remain
+explicit. Release checks cover both archives, the size ceiling, corrupt
+sources, cache redirection and incorrect marking of Table II.
+
+
+## Release review of 0.4.0 (29 November 2026, 0.4.0)
+
+`docs/PROOFS.md` § 7 states and proves, for every integer N, what the
+generated useful-gain banks rest on (transform formula and its branches,
+frequency majorant, truncation remainder with M even and M >= N, tail and
+one-sided aliasing). A new independent test checks L(-1, m), the input of
+the tail bound, against the moment series of E exp(V).
+
+One field changes in `_prepare.py`: in a dry-run plan, a missing pinned
+input (`commun.npz`) now has `estimated_seconds=None` instead of (0, 0),
+because it is downloaded, never calculated; plan sums skip it. The refusal
+message, the generated banks and every numerical result are unchanged.
+
+`_banks.py`: a bank whose descriptor names a certifying generator
+(`certoutage._generate_gain.*`, `certoutage._chernoff.*`) is read only if
+its recorded `code_sha256` is accepted for its generator version
+(`_ACCEPTED_CODE`); otherwise reading, planning and preparing raise
+`IntegrityError` with the remedy (remove the pair, prepare again). Before,
+`code_sha256` was recorded but never checked, so a bank made by changed code
+under an unchanged GENERATION_VERSION would have been read. Every bank of the
+published set and every bank written by `prepare` carries the accepted digest
+of the current sources, so no existing bank is refused. A future source
+change either adds its digest to the current version, after a byte-for-byte
+regression, or introduces a new generator version.
+
+`api.py`: non-string `gain` or `interference` values (including unhashable
+ones) raise the explicit `ValueError` instead of a `TypeError`.
+
+Not changed, now documented in `API.md`: since 0.4.0 the bank-readiness check
+precedes every query of a model at a size N without a direct route, so even
+the analytic answers (zero C-INR floor, d = inf) wait for the bank there.

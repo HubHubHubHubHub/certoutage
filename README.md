@@ -7,7 +7,7 @@ Certified outage bounds for RIS-NOMA with source-side thermal energy harvesting
 
 `certoutage` provides deterministic, two-sided outage bounds for the Letter's
 thermal RIS-NOMA model with two users and Poisson interference. Every result
-carries an explicit mathematical and numerical contract. Version **0.3.0** is
+carries an explicit mathematical and numerical contract. Version **0.4.0** is
 available from https://github.com/HubHubHubHubHub/certoutage.
 
 ## Installation
@@ -19,7 +19,30 @@ python -m pip install certoutage
 ```
 
 The test suite runs on every push on Ubuntu (Python 3.10 to 3.14), macOS
-and Windows (Python 3.11 and 3.14), with python-flint 0.9.0.
+and Windows (Python 3.11 and 3.14), with python-flint 0.9.0. The wheel is
+at most **6 MB** (checked in CI). The wheel, source distribution and source
+tree omit five large banks: `m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`,
+`m3_N8.npz` and `commun.npz`. Their digests remain pinned in the package.
+
+**Available immediately, offline:** Table II and all PPP regressions,
+including Figure 1 and the Nakagami interference campaign. The eight
+supplied signal sizes (8, 12, 16, 20, 24, 32, 48, 64), for m=1,2,3 and
+exact/Eq. (3) gain, work with interference; without interference they work
+except for the direct routes below. The supplied Chernoff signal banks at
+N=20,24 also work immediately. Other missing signal/Chernoff banks still
+require explicit retrieval or preparation.
+
+**Retrieve once for Table I and the direct routes:** m=1 at N=8,64, and
+m=2,3 at N=8, when lambda=0, g=0 or `interference="none"`:
+
+```python
+from certoutage import fetch_banks
+fetch_banks(8, 64)
+```
+
+This installs the five large banks and the small N=8,64 archives in the
+local cache. Subsequent queries work offline. The common bank is also an
+input to local thermal-bank generation; it is no longer bundled.
 
 The examples are in the repository and in the source distribution, not in
 the wheel. To run them, and the tests, from a clone of the repository (on
@@ -35,12 +58,16 @@ python -m venv .venv
 
 To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The only runtime dependencies are **python-flint 0.9.0 and NumPy**. Normal
-execution makes no network requests, does not access the original archive,
-and does not write numerical banks. All banks are bundled in both the wheel
-and source distribution. Calculation caches live in memory; `clear_cache()`
-releases them. SciPy is optional for historical regeneration tools, through
-`.[regenerate]`.
+The only runtime dependencies are **python-flint 0.9.0 and NumPy**. Queries
+make no network requests and write no numerical banks. Only an explicit
+`fetch_banks()` call (or `prepare(..., fetch=True)`) downloads banks; every
+downloaded file is checked against SHA-256 digests pinned in the package.
+Queries do not access the original reproducibility archive. Small signal,
+interference and certificate banks remain in both distributions; explicit
+`prepare` calculates missing banks in the local cache once its required
+pinned inputs, including `commun.npz`, are installed. Calculation caches
+live in memory; `clear_cache()` releases them. SciPy is optional for historical
+regeneration tools, through `.[regenerate]`.
 
 ## Reference example: Table II
 
@@ -94,7 +121,8 @@ bank. Use a string to specify the intended decimal exactly.
 
 The supported model is deliberately limited:
 
-- Exactly **eight sizes N: 8, 12, 16, 20, 24, 32, 48, 64**. Useful fading is
+- Every **integer N in [8, 64]**, using explicit `prepare` for missing banks.
+  Eight sizes have supplied signal banks: **8, 12, 16, 20, 24, 32, 48, 64**. Useful fading is
   Rayleigh (`m=1`) or Nakagami **m=2,3**, with elementary powers following a
   Gamma distribution of shape m and rate m.
 - A planar Poisson point process outside the disk **R0=1**, with unit-mean
@@ -117,11 +145,11 @@ The supported model is deliberately limited:
 - Two power conventions: **C-INR**, E F_W(d_i(1+gJ)/rho), and **C-TX**,
   E F_W(d_i(gJ+1/rho)). For finite d the C-INR floor is zero; the C-TX floor
   is evaluated at 1/rho=0. An infeasible allocation gives outage 1 at every SNR.
-- Propagated Chernoff bounds for Rayleigh N=20,24 with PPP interference,
-  and also N=8,64 without PPP interference. These give **sufficient designs**,
+- Propagated Chernoff bounds for Rayleigh at every integer N in [8, 64],
+  with or without interference, after preparing missing banks. These give **sufficient designs**,
   not impossibility proofs.
 
-Arbitrary N, arbitrary real m, eta outside [2.1, 8], other thermal
+N outside [8, 64], arbitrary real m, eta outside [2.1, 8], other thermal
 parameters, Rice fading, 3GPP channels, correlation, phase errors and RIS
 without thermal harvesting are not implemented. Unsupported inputs raise an explicit error (`ValueError`
 for unsupported model parameters). This is **not `inconclusive`** and no
@@ -142,7 +170,7 @@ time. Higher precision does not repair an unsuitable physical model.
 |---|---|
 | `provided-banks` | Composition computed on demand from integrity-checked signal and interference banks |
 | `mixed` | Supplied useful-gain bank; PPP, Gamma or J_max distribution computed locally for the requested case |
-| `generated-banks` | Reserved for locally prepared banks; not produced by any query in this version; planned for 0.4.0 |
+| `generated-banks` | At least one read bank comes from the generated store, installed by `fetch_banks` or calculated by `prepare`, including when the environment is also computed locally |
 | `provided-certificate` | Final J_max bounds for N=20/24 read from archived certificates, explicitly without a new integration |
 | `analytic` | An exact result such as the zero C-INR floor |
 
@@ -157,8 +185,46 @@ result that uses no bank does not depend on bank contents.
 For lambda=0.1 or 1 and eta=3 or 4, supplied PPP/Gamma banks are used. For a
 new lambda or eta in the technical range [2.1, 8], the PPP inversion is computed on demand with Fourier, aliasing
 and tail remainder bounds; the default is M=2^18. The useful-gain bank is
-still supplied: this is not full regeneration of the case. The contract
+supplied or explicitly prepared; the environment is separate. The contract
 records bank filenames, SHA-256 digests, parameters and precision.
+
+For a new size (since 0.4.0), install the pinned bank set once before querying:
+
+```python
+from certoutage import Model, fetch_banks, floor
+fetch_banks(21)
+print(floor(Model(N=21), 1).contract.source)
+```
+
+The bank set is published as a Zenodo data record,
+[10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633), mirrored
+by the GitHub release
+[`bankset-2026-11-28`](https://github.com/HubHubHubHubHub/certoutage-banks/releases/tag/bankset-2026-11-28).
+`fetch_banks` tries them in that order; the package pins every byte, so
+neither host is trusted. Use `url=` or `CERTOUTAGE_BANKS_URL` for another
+copy, or `fetch_banks(21, directory="/path/to/deposit")` for an offline
+installation from downloaded files. `CERTOUTAGE_OFFLINE=1` blocks downloads
+but allows `directory=`. See [retrieval details](docs/API.md#explicit-bank-retrieval).
+The five large banks live in `<cache>/fetched/`, outside the distributions.
+They retain exactly the same numerical contracts, receipts and source labels
+as their historical package copies. `fetched` is a bank-store origin, not a
+new value of `Contract.source`.
+
+Alternatively, calculate missing banks locally:
+
+```python
+from certoutage import Model, fetch_banks, prepare, floor
+fetch_banks(20)  # Obtain commun.npz; N=20 needs no archive.
+model = Model(N=21, m=2); prepare(model)
+print(floor(model, 1).contract.source)
+```
+
+Use `prepare(model, dry_run=True)` for an ordered plan and one-core cost
+estimates without calculation or writes. Missing banks cause an immediate
+`BankNotAvailable` naming both the fetch call with its transfer estimate and
+the preparation call; no query starts a download or bank generation silently. The thermal ratio μ/σ stays fixed at 10 and belongs
+to generated thermal-bank identities. `examples/new_size.py --plan --json`
+prints the plan; omitting `--plan` runs preparation and the queries.
 
 ## Decisions and approximations
 
@@ -200,7 +266,7 @@ submitted to IEEE Wireless Communications Letters.
 `certoutage` is a **subsequent extraction, dated 24 November 2026**. It
 reproduces Table II identically, as verified against the archived reference
 results, but it was not the software used to produce the submitted results.
-The original archive remains read-only. Banks are copied byte for byte or
+The original archive remains read-only. Shipped or explicitly fetched banks are copied byte for byte or
 repacked without loss; code changes are documented file by file. The archive
 DOI identifies the original reproducibility archive, not this software.
 
@@ -210,11 +276,14 @@ See [CITATION.cff](CITATION.cff) and [codemeta.json](codemeta.json). Cite this
 extraction as:
 
 > Victor Rabiet (2026). certoutage: certified outage bounds for thermal
-> RIS-NOMA. Version 0.3.0, 27 November 2026. https://doi.org/10.5281/zenodo.24593641
+> RIS-NOMA. Version 0.4.0, 29 November 2026. https://doi.org/10.5281/zenodo.24509256
 
 Also acknowledge the original [archive](https://doi.org/10.5281/zenodo.24450534)
 and the [Letter](https://hal.science/hal-05879102). Software DOI: [10.5281/zenodo.24509256](https://doi.org/10.5281/zenodo.24509256)
-(all versions); version 0.3.0 is [10.5281/zenodo.24593641](https://doi.org/10.5281/zenodo.24593641).
+(all versions; Zenodo gives each release its own DOI there, the 0.3.0 release
+being [10.5281/zenodo.24593641](https://doi.org/10.5281/zenodo.24593641)).
+Results computed with banks from the published set should also cite the
+data record [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633).
 
 ## Licenses
 
@@ -228,7 +297,7 @@ modifications. The [original archive notice](docs/ARCHIVE_LICENSE.txt) and
 ## Roadmap — not implemented
 
 Possible future extensions are RIS without thermal harvesting, Rice fading
-and 3GPP channel models. None is implemented or certified in version 0.3.0.
+and 3GPP channel models. None is implemented or certified in version 0.4.0.
 
 ## Support, bugs and feature requests
 

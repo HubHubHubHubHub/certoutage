@@ -6,3 +6,11 @@ dist/
 .venv*/
 .pytest_cache/
 .DS_Store
+
+# Large banks are fetched explicitly; never recommit them.
+src/certoutage/data/m1_N8.npz
+src/certoutage/data/m1_N64.npz
+src/certoutage/data/m2_N8.npz
+src/certoutage/data/m3_N8.npz
+src/certoutage/data/commun.npz
+wheelhouse/

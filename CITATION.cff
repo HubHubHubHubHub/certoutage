@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "Please cite certoutage and acknowledge the original reproducibility archive and submitted Letter listed below."
 title: "certoutage: certified outage bounds for thermal RIS-NOMA"
 type: software
-version: 0.3.0
-date-released: 2026-11-27
+version: 0.4.0
+date-released: 2026-11-29
 authors:
   - family-names: Rabiet
     given-names: Victor
@@ -43,3 +43,11 @@ references:
         given-names: Victor
     url: "https://hal.science/hal-05879102"
     notes: "submitted to IEEE Wireless Communications Letters"
+  - type: data
+    title: "certoutage bank set for N in [8, 64]"
+    authors:
+      - family-names: Rabiet
+        given-names: Victor
+    version: "bankset-2026-11-28"
+    doi: "10.5281/zenodo.24630633"
+    notes: "Precomputed, SHA-256-pinned banks installed by fetch_banks; mirrored by the GitHub release bankset-2026-11-28."

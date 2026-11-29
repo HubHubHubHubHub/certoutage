@@ -2,7 +2,9 @@
 
 Outputs are never written into the archive. The working directory must be
 new. A full regeneration can take a long time; it is separate from the
-normal API. See docs/REGENERATION.md.
+normal API. The Nakagami path reads commun.npz from the supplied archive,
+not from the package (the five large banks are distributed separately).
+See docs/REGENERATION.md.
 """
 from __future__ import annotations
 import argparse

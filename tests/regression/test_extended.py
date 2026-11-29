@@ -1,5 +1,6 @@
 """All of Figure 1, Table I and the Nakagami campaign, raw values."""
 import csv
+import pytest
 from pathlib import Path
 
 from certoutage import Model, outage_enclosure, required_snr, threshold_difference
@@ -19,6 +20,7 @@ def test_figure_1_eight_sizes():
             assert actual.upper == float(row[label + "_error_upper"])
 
 
+@pytest.mark.remote_banks
 def test_table_i_all_endpoints():
     for row in csv.DictReader((FIXTURES / "TABLE_I_CERTIFICATS.csv").open(encoding="utf-8", newline="")):
         model = Model(N=int(row["N"]), m=int(row["m"]), lam=0)

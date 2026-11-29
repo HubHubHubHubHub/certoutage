@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.4.0 — 2026-11-29
+
+General interface, part II: every integer N in [8, 64]. Useful-gain and
+thermal banks for a new size come from the published, pinned bank set
+(`fetch_banks`) or from explicit local preparation (`prepare`); no query
+downloads or calculates a bank silently. The inversion behind the new banks
+is stated and proved for every N in `docs/PROOFS.md` § 7, and was reviewed
+independently before release. The five large banks leave the distributions
+(wheel at most 6 MB). Letter-default results are unchanged: every regression,
+Table II included, is identical bit for bit to 0.3.0.
+
+Known limitations: at a size without a direct route, answers that need no
+bank (zero C-INR floor, d = inf) also wait for its thermal bank; prepared
+Nakagami sizes give wider enclosures than the direct route (`docs/API.md`).
+
+- `docs/PROOFS.md` § 7: the useful-gain inversion for every integer N
+  (transform and branches, frequency majorant, truncation remainder with
+  M even and M >= N, tail and one-sided aliasing). The range [8, 64] is not a
+  validity limit. New independent test of L(-1, m) for the tail bound.
+- Dry-run plans give `estimated_seconds=None` for a missing pinned input
+  (`commun.npz`), which is downloaded, not calculated (was (0, 0)).
+- A bank made by a certifying generator is read only if its descriptor's
+  source digest is accepted for its generator version; banks made by other
+  code raise `IntegrityError` (published and prepared banks are accepted).
+- Gain banks at sizes outside the archive are tested against an independent
+  inversion and across Fourier grids; the frequency majorant is tested for
+  m = 1 too.
+- Non-string or unhashable `gain` / `interference` values raise `ValueError`.
+- Remove the five large gain/common banks from the source tree, wheel and
+  sdist; retain their pins and retrieve them explicitly with `fetch_banks(8, 64)`.
+  The wheel is at most 6 MB (checked in CI); Table II and all PPP regressions
+  work offline from the wheel alone. No numerical code or contract changes.
+- `prepare` refuses before any generation when the common input bank is not
+  installed, and names `fetch_banks(N)` (or `fetch=True`); it no longer
+  fails only after the useful-gain calculation.
+- Test wheel-only and fetched-bank configurations in CI, with verified test
+  sources, an Actions bank cache, the `remote_banks` marker and a required-bank
+  mode that rejects missing banks or silent skips. Keep tests, fixtures and
+  documentation in the sdist.
+
+- Add explicit `fetch_banks` and `BankDownloadError`, with pinned SHA-256 and
+  byte counts, bounded HTTPS/loopback transfers, validated tar members and
+  offline directory installation. Mirrors: the Zenodo data record
+  10.5281/zenodo.24630633, then the GitHub release `bankset-2026-11-28`.
+- Enable verified `fetched` copies of the five large gain/common banks, preserving
+  receipts, notes and numerical contracts under the unchanged manifest pins.
+- Add opt-in `prepare(..., fetch=True)`, readiness postconditions, existing-bank
+  preservation and transfer estimates in missing-bank errors. Queries never fetch.
+
+- Accept every exact integer N in [8, 64]; expose offline `prepare`, immutable
+  `PreparedBank` results and `BankNotAvailable` with explicit preparation hints.
+- Verify generated-bank structure, identity, SHA-256 and size on loading;
+  reuse supplied banks first and keep numerical routing independent of cache.
+- Include fixed thermal ratio 10 and input digests in thermal-bank identities;
+  record generated provenance in contracts and retain schema 1.
+- Add `examples/new_size.py` with a no-write plan and one-core cost estimates.
+
+- Pure integer Nakagami m=2,3 gain and thermal generators, preserving the
+  historical operation order; independent transform and variation checks.
+- Rayleigh Chernoff generation without SciPy, with Arb-certified root signs,
+  explicit signal parts and directed envelopes; byte and overlap comparators.
+- Complete internal generation scope for integer N=8..64 and explicit refusals,
+  including the exact signal dependency for J_max; now connected to explicit preparation.
+
+- Correct thermal cell minima for exact internal shifts kappa: closed cells
+  containing -kappa have minimum zero, with outward rational endpoint bounds.
+  Default kappa=10 preserves historical bytes; public model parameters stay unchanged.
+
+- Pure internal Rayleigh gain and signal generators, explicit signal parts and
+  merge, local generation and archive comparison tools, now used by explicit preparation.
+- Independent transform integrals, embedded-bank overlap and signal byte checks;
+  explicit Fourier remainder guards and restored arithmetic context.
+
 ## 0.3.0 — 2026-11-27
 
 General interface, part I: free link coefficients d1, d2, free interference

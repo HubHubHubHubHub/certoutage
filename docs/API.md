@@ -64,7 +64,7 @@ wide intervals and `inconclusive` decisions after rescaling.
 
 `Numerics(precision_bits=160, ppp_dft_power=18, bank_policy="auto")` controls
 the calculations of a query. `bank_policy="fresh"` regenerates the PPP or
-Gamma distribution; the signal bank is still the provided one. From 160 to
+Gamma distribution; the signal bank is still the provided or prepared one. From 160 to
 1024 bits and M from 2^12 to 2^20 are accepted. An insufficient grid widens
 the intervals. Larger choices use more memory and time.
 
@@ -178,13 +178,163 @@ software changing `flint.ctx` in parallel does not take part in this lock:
 use separate processes in that situation. No cluster parallelism is required
 or started.
 
-## Bank store (internal; used from 0.4.0)
+## Explicit preparation
 
-The internal store distinguishes `embedded`, `generated` and the reserved
-`fetched` origin. No current public query uses the generated-bank store or
-its writer. `Contract.source` reserves `generated-banks`: not produced by any
-query in this version; planned for 0.4.0. The `fetched` reader raises
-`NotImplementedError`; its future digests will be pinned in code.
+`Model(N=...)` accepts every exact Python integer in [8, 64]; bools,
+floats and numeric strings are refused. The eight embedded sizes remain
+8, 12, 16, 20, 24, 32, 48 and 64. Construction performs no I/O.
+Chernoff is available for Rayleigh m=1 throughout [8, 64], with or without
+interference; it is refused for m=2,3 with the generation-scope error.
+
+`prepare(model, *, gain="exact", dry_run=False, fetch=False) -> tuple[PreparedBank, ...]`
+is the explicit preparation step, offline by default. With `fetch=True`, it
+first calls `fetch_banks(model.N)` and then calculates anything still missing.
+Retrieval errors propagate; they never trigger calculation as a fallback.
+`dry_run=True` always suppresses retrieval, even with `fetch=True`. Exact and Eq. (3) share banks.
+It prepares the read set for all queries of the model and gain, plus missing
+inputs in dependency order. Embedded inputs take priority and verified cache
+entries are reused. It never prepares a PPP/Gamma environment; these remain
+on demand. All bank calculation uses 160 bits and one thread, restoring the
+caller's arithmetic context even on failure. Local calculation writes only
+`<cache>/generated/`; explicit retrieval also uses `<cache>/fetched/`. The fixed thermal ratio is passed as the exact Fraction(10).
+
+`PreparedBank` is frozen, with `logical`, `stored_name`, `origin`, `sha256`,
+`bytes`, `seconds` and `estimated_seconds`. Preparation origins are `embedded`,
+`fetched`, `cached` and `generated`; a dry-run plan uses `missing` for absent banks. Its digest
+and size are then None, and its stored name is None until all input digests
+are known. `seconds` measures the operation; `estimated_seconds` is a pair
+of estimated minimum/maximum seconds on one CPU core for a missing bank. It
+is None for a missing pinned input (`commun.npz`): such a file is downloaded
+by `fetch_banks`, never calculated, and `prepare` refuses it before any
+calculation.
+The plan uses metadata only, does no calculation or writing, and is suitable
+for `dataclasses.asdict`. See [cost estimates](REGENERATION.md#generation-scope-reachable-through-prepare).
+
+A query missing a required bank raises public `BankNotAvailable(LookupError)`
+before any thermal or PPP calculation, naming the missing logical banks,
+a `fetch_banks(N)` call with the approximate archive size from the pinned
+index, and the exact prepare call with its estimated calculation cost. Present corrupt banks raise
+`IntegrityError`; preparation never silently repairs them. Analytic results
+retain their analytic contracts, but the query's route is checked for bank
+readiness first. The direct no-interference route (gain bank and
+`commun.npz`) exists only for the historical sizes (N = 8, 64 for m = 1;
+N = 8 for m = 2, 3). At any other N, every query of the model, λ = 0, g = 0
+and `interference="none"` included, goes through `SIG_{N}` (or its Nakagami
+analogue) and raises `BankNotAvailable` until that bank is ready. The check
+also precedes answers that need no bank (the zero C-INR floor, d = inf):
+at such an N they too wait for `prepare` or `fetch_banks`. This is stricter
+than necessary, never less safe. At a prepared Nakagami size (m = 2, 3, any N
+other than 8) the thermal bank has one node per 1/16 dB and a query uses the
+two neighbours, so enclosures are wider than on the direct route: for N = 9,
+m = 2 without interference, 7 % relative width near 0.37 and 28 % near 1e-10.
+A generated read bank sets `Contract.source` to
+`generated-banks`, even when the environment is also calculated locally.
+The receipt contains its stored name and SHA-256. Notes record logical name,
+N, m, thermal ratio 10, 160 bits, generation version and descriptor versions
+of certoutage, python-flint and NumPy. Chernoff notes also explain its
+machine-dependent initial-guess bytes. No thermal field is added to Model
+or Contract.parameters.
+
+## Explicit bank retrieval
+
+`fetch_banks(*sizes, url=None, directory=None, timeout=60.0) -> tuple[PreparedBank, ...]`
+installs the precomputed set for the requested sizes. Pass one or more exact
+Python integers in [8, 64], or `Model` objects (their N is used). Booleans and
+nonintegers are refused. Duplicates are merged, and sizes are processed in
+ascending order. For the full set, use `fetch_banks(*range(8, 65))`.
+There is one archive per N, except 20 and 24, which need none. The common
+bank and the large direct-route banks required by that N are fetched only
+when absent from the package and the verified local store.
+
+Locations are selected in this order: explicit `url=`, nonempty
+`CERTOUTAGE_BANKS_URL`, then the package's ordered mirrors,
+`certoutage._fetch.MIRRORS`:
+
+1. the Zenodo data record 24630633, DOI
+   [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633)
+   (`https://zenodo.org/records/24630633/files/{file}?download=1`);
+2. the GitHub release `bankset-2026-11-28` of `HubHubHubHubHub/certoutage-banks`
+   (`https://github.com/HubHubHubHubHub/certoutage-banks/releases/download/bankset-2026-11-28/{file}`).
+
+Both serve the same 64 files, whose `MANIFEST.json` is the package's
+`data/BANK_SET.json` byte for byte. A transport error moves to the next
+mirror; an integrity error stops at once. A location is a
+`{file}` template or a base with `/` and the filename appended. HTTPS is
+required, except HTTP to `127.0.0.1`, `::1` or `localhost`. Up to five redirects
+are allowed, and every destination is checked. TLS uses the default verified
+context and no proxies. Certificate failures explain `SSL_CERT_FILE`, a CA
+bundle from `certifi`, and manual download followed by `directory=`. On
+macOS, a python.org Python has no trusted roots until its
+`Install Certificates.command` has been run.
+
+For an offline deposit already on disk:
+
+```python
+from certoutage import fetch_banks
+banks = fetch_banks(8, 21, 63, directory="/path/to/deposit")
+```
+
+`url` and `directory` are mutually exclusive. A nonempty `CERTOUTAGE_OFFLINE`
+other than `0` refuses every retrieval without `directory=` before any socket
+is opened. The timeout is a finite positive number of seconds, applied to
+network operations. With all target banks already verified, no transfer is
+made (offline mode still requires `directory=`).
+
+Each archive, bank and descriptor is checked against byte counts and SHA-256
+digests in the package's byte-pinned `data/BANK_SET.json`. The five large
+external banks use the existing `data/MANIFEST.json` pins. Downloaded
+manifests are never trusted. Streaming is bounded by the pinned file size;
+temporary `.part` files are deleted on success, failure and interruption.
+All archive members must match the exact pinned set, names, regular-file
+types, sizes and digests before any member is installed. Validation uses
+`extractfile`, without extraction filters or automatic tar extraction.
+
+Public `BankDownloadError(BankNotAvailable)` reports transport failures,
+including offline mode, missing locations, HTTP/TLS errors and disallowed
+redirects. Only transport failures try the next configured mirror; the final
+error lists every attempt and preserves its cause. Any nonconforming content
+raises `IntegrityError` immediately, with no mirror retry. Neither error
+starts calculation or returns an `inconclusive` result. Python without `lzma`
+can still import the package; reading an archive raises `BankDownloadError`.
+
+A valid existing bank is never replaced. A different valid local Chernoff
+variant is preserved and reported with a warning; its digest can make the
+published thermal bank unreachable. Corrupt pairs raise `IntegrityError`;
+a lone bank or descriptor can be completed. After installation, all seven
+fading/gain combinations of every requested N must have no `missing` entry
+in `prepare(..., dry_run=True)`, otherwise `BankNotAvailable` identifies the
+missing entries and any preserved input conflict. An earlier successfully
+installed archive is retained if a later archive fails.
+
+The returned tuple has one `PreparedBank` per targeted bank, with its logical
+name, stored name, verified digest, byte count and elapsed `seconds`.
+`estimated_seconds` is None. `embedded` means a package copy, `cached` means
+a verified existing local copy, and `fetched` means a newly installed copy.
+Archives install schema-1 pairs in `generated/`, so queries using them have
+`source="generated-banks"` and the usual generated-bank provenance. Copies
+of the five large banks retain their original receipts, notes and contracts.
+These five files are absent from the wheel and the source distribution.
+
+## Bank store
+
+The store distinguishes `embedded`, `generated` and `fetched` origins.
+`m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`, `m3_N8.npz` and `commun.npz`
+are no longer package files, but remain in the unchanged pinned manifest.
+Call `fetch_banks(8, 64)` explicitly to install all five, or use `directory=`
+for an offline deposit. They support the direct route without interference
+(m=1,N=8/64 and m=2/3,N=8); `commun.npz` is also required for local
+thermal-bank generation: without it, `prepare` raises `BankNotAvailable`
+before any calculation (a dry run lists it as missing). `fetch_banks(N)`
+for the size being prepared, or `prepare(..., fetch=True)`, installs it;
+`fetch_banks(20)` obtains only that common input, since N=20 has no missing
+archive. Small signal banks, PPP/Gamma banks and
+central certificates remain bundled, including everything needed by Table II.
+For a name in the embedded manifest, resolution first uses the package file
+if present, then `<cache>/fetched/<name>`, otherwise raises `BankNotAvailable`
+with a `certoutage.fetch_banks(N)` hint. Every fetched load checks the same
+manifest digest and size as the embedded copy. Other logical names resolve
+to schema-1 pairs in `generated/`. Only explicit preparation or retrieval
+writes banks; queries never retrieve them automatically.
 
 The cache location is resolved on every call: nonempty `CERTOUTAGE_CACHE_DIR`,
 otherwise nonempty absolute `XDG_CACHE_HOME` plus `/certoutage`, otherwise
@@ -192,20 +342,33 @@ otherwise nonempty absolute `XDG_CACHE_HOME` plus `/certoutage`, otherwise
 `CERTOUTAGE_CACHE_DIR` is used as given: `~` is not expanded and a relative
 value, like a relative `HOME`, depends on the current directory, so set an
 absolute path.
-Generated banks live in `generated/`; `fetched/` is never created. Importing
-or reading creates no directory or file. Embedded names always resolve to
-the package, regardless of cache contents.
+Generated banks live in `generated/`. Only `fetch_banks` creates `fetched/`,
+for verified copies and temporary transfers. Importing or reading creates no
+directory or file. A present package file always has priority over the cache;
+corruption of that file is an error, not a reason to fall back.
 
 A generated name hashes the canonical JSON of its family, exact flat
 parameters and generator name/version. Parameters accept strings, integers
 and booleans; encode reals as exact decimal or `float.hex` strings. Its JSON
 descriptor is checked for schema, identity, byte count and SHA-256 before
-loading immutable arrays without pickle. Invalid data raises `IntegrityError`;
-a missing bank or descriptor raises internal `BankNotAvailable(LookupError)`
+loading immutable arrays without pickle. Production families additionally
+check exact array keys, dtypes, shapes, finite probability bounds, grids and
+identity scalars N, m and B where stored. The schema remains 1. Thermal
+identities include the canonical rational `thermal_ratio="10"`, the common
+bank digest and the exact gain or Chernoff input digest. Input digests are
+read from the embedded manifest or the generated input's JSON descriptor,
+without deserializing its arrays. For a fetched manifest entry, the file's
+bytes and digest are verified again before its metadata is used. Removing an
+input makes its thermal bank unready.
+The recorded source digest is metadata, not checked at read time; generator
+name and version are part of the hashed identity. Invalid data raises `IntegrityError`;
+a missing bank or descriptor raises public `BankNotAvailable(LookupError)`
 with the name and cache directory, never a fallback. Absences are not cached.
 
-Only `_store_generated` writes, using deterministic NPZ entries and temporary
-files in the destination directory: bank first, descriptor last. Array keys
+Local generation through `_store_generated` uses deterministic NPZ entries
+and temporary files in the destination directory: bank first, descriptor last.
+Retrieval uses the same atomic writer and commit order after archive validation.
+Array keys
 match `[A-Za-z0-9_]{1,64}`, and the serialized bytes must decode to the
 requested arrays. A verified existing pair with the same arrays is left
 untouched; a corrupt pair, or one holding different arrays under the same

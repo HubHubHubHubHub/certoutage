@@ -423,35 +423,55 @@
     "destination": "src/certoutage/data/m1_N8.npz",
     "source_sha256": "ebd7797ceea15697d64f72f7e579b570c573583d56a23df46aca2124f9e458f8",
     "destination_sha256": "ebd7797ceea15697d64f72f7e579b570c573583d56a23df46aca2124f9e458f8",
-    "change": "identical copy"
+    "change": "identical copy",
+    "post_release_sha256": {
+      "src/certoutage/data/m1_N8.npz": null
+    },
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t23/banques/N64.npz",
     "destination": "src/certoutage/data/m1_N64.npz",
     "source_sha256": "f429ae113598cc2133647ee2c6b198fc0e45b156fb1de9471b2c962db71fca0a",
     "destination_sha256": "f429ae113598cc2133647ee2c6b198fc0e45b156fb1de9471b2c962db71fca0a",
-    "change": "identical copy"
+    "change": "identical copy",
+    "post_release_sha256": {
+      "src/certoutage/data/m1_N64.npz": null
+    },
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/m2_N8.npz",
     "destination": "src/certoutage/data/m2_N8.npz",
     "source_sha256": "861cd99e9927d046da56a64bc01642f35d1431010dba57e6affae30458f7c95b",
     "destination_sha256": "861cd99e9927d046da56a64bc01642f35d1431010dba57e6affae30458f7c95b",
-    "change": "identical copy"
+    "change": "identical copy",
+    "post_release_sha256": {
+      "src/certoutage/data/m2_N8.npz": null
+    },
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/m3_N8.npz",
     "destination": "src/certoutage/data/m3_N8.npz",
     "source_sha256": "73a308f0c3a1b4a89cbb1f8825e301bdb696a5afc20173a6c133e60b805d4554",
     "destination_sha256": "73a308f0c3a1b4a89cbb1f8825e301bdb696a5afc20173a6c133e60b805d4554",
-    "change": "identical copy"
+    "change": "identical copy",
+    "post_release_sha256": {
+      "src/certoutage/data/m3_N8.npz": null
+    },
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/commun.npz",
     "destination": "src/certoutage/data/commun.npz",
     "source_sha256": "05b10e482682b688a4b8dc1f2c49ecef946ee636f8d4626b0263b29cafc4bd40",
     "destination_sha256": "05b10e482682b688a4b8dc1f2c49ecef946ee636f8d4626b0263b29cafc4bd40",
-    "change": "identical copy"
+    "change": "identical copy",
+    "post_release_sha256": {
+      "src/certoutage/data/commun.npz": null
+    },
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "expected/campaign_decisions/MINORANTS_N20.json",
@@ -583,9 +603,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "loading constructors with integrity checks; numerical methods inherited unchanged; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "e30d83613cd6fe56f7c14c263dcc0f812dc12362393d500cb1aebf55ad629dcd"
+      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "campaigns/t20/code/composer.py",
@@ -594,9 +614,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "selection of the Nakagami units128 grid; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "e30d83613cd6fe56f7c14c263dcc0f812dc12362393d500cb1aebf55ad629dcd"
+      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "nakagami/code/thermal.py",
@@ -605,9 +625,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "constructor without chdir; rectangles and masses unchanged; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "e30d83613cd6fe56f7c14c263dcc0f812dc12362393d500cb1aebf55ad629dcd"
+      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "ppp/code/oracles.py",
@@ -616,9 +636,9 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "dimensioning with a configurable grid, exact decimal comparisons and new public statuses; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "618a92ff5848f153ddbbde5e564c9b835180f04709905d37056782d507ebda98"
+      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
   },
   {
     "source": "ppp/code/minorants.py",
@@ -627,8 +647,8 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "J_max: analytic distribution and integration for new cases; central certificates provided; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "618a92ff5848f153ddbbde5e564c9b835180f04709905d37056782d507ebda98"
+      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
   }
 ]

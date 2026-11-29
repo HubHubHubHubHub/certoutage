@@ -41,12 +41,44 @@ python -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-On Windows, use `.venv\Scripts\python`. Continuous integration installs the
-package **non-editable** (`pip install ".[test]"`), so that the tests import
-the installed package and its bundled banks, and runs the suite on Ubuntu
-(Python 3.10 to 3.14), macOS and Windows (Python 3.11 and 3.14), and once
-more under `python -O` (Ubuntu, Python 3.13), where Python strips `assert`
-statements. A pull request must pass all of these jobs.
+On Windows, use `.venv\Scripts\python`. This first run skips tests marked
+`remote_banks` when the five large banks are absent. To run the complete
+bank-dependent suite, fetch once and require their presence:
+
+```sh
+.venv/bin/python tools/fetch_test_banks.py
+CERTOUTAGE_REQUIRE_BANKS=1 CERTOUTAGE_SLOW_TESTS=1 .venv/bin/python -m pytest
+```
+
+The fetch script calls `certoutage.fetch_banks(8, 64)`. Set
+`CERTOUTAGE_BANKS_DIRECTORY=/path/to/deposit` to install offline. Alternatively,
+set `CERTOUTAGE_TEST_BANKS=/path/to/five-files`; no download is then needed.
+The conftest otherwise reads `fetched/` in the launch cache, before fixtures
+redirect `CERTOUTAGE_CACHE_DIR`. It verifies every file's size and SHA-256
+before use and copies verified files into redirected caches. A corrupt
+source is an error. `CERTOUTAGE_REQUIRE_BANKS=1` fails if a bank is missing
+or any marked test tries to skip; `CERTOUTAGE_SLOW_TESTS=1` enables the
+marked forced-generation control. The separate local-deposit and published
+mirror opt-in controls retain their own switches below.
+
+Use `remote_banks` only for cases that actually need one of the five files,
+including dependencies of reference fixtures. Mark individual parameter
+cases when only those cases need banks. The marker's `copy=False` option
+keeps a test cache empty when its separately verified reference fixture
+supplies arrays, or when the test exercises explicit retrieval itself.
+Tests asserting the absence of `fetched/` must retain that assertion.
+**Never recommit the five files to `src/certoutage/data/`.** They are ignored
+and explicitly excluded from both distributions; their manifest pins stay.
+
+Continuous integration builds and installs a wheel, checks its 6 MB budget
+and data inventory, and runs the full bank-dependent suite on Ubuntu
+(Python 3.10 to 3.14), macOS and Windows (Python 3.11 and 3.14), plus
+`python -O` on Ubuntu 3.13. Banks are restored from an Actions cache keyed
+by OS and both manifests, and fetched only on a cache miss. A separate
+Ubuntu 3.13 job starts with an empty bank cache and `CERTOUTAGE_OFFLINE=1`:
+all unmarked tests run, including Table II and the PPP regressions. The
+offline test guard also refuses non-loopback socket connections. A pull
+request must pass all of these jobs.
 
 The suite includes regression tests that reproduce the archived results
 **bit for bit**: floats are compared through `float.hex`, not with a
@@ -60,7 +92,8 @@ may make a result less precise; it must never make a result less true, and
 it must never do either without saying so. In practice:
 
 - **Certifying files** are `src/certoutage/api.py`, `models.py`,
-  `_runtime.py`, `_generate.py`, `_banks.py` and `_vendor/`. `models.py`
+  `_runtime.py`, `_generate.py`, `_generate_gain.py`, `_nakagami.py`, `_chernoff.py`,
+  `_banks.py`, `_prepare.py`, `_fetch.py` and `_vendor/`. `models.py`
   holds the validation of the inputs, the check that every result is a
   valid probability interval, and the outward display. A change to the
   logic of any of them is declared in
@@ -86,10 +119,58 @@ it must never do either without saying so. In practice:
   failed integrity check raises `IntegrityError`; it never becomes a result.
   Guards must hold under `python -O`: use explicit checks that raise, not
   `assert`.
-- **Data.** A new or regenerated bank is listed in `data/MANIFEST.json` with
+- **Data.** A new bundled bank is listed in `data/MANIFEST.json` with
   its SHA-256 digest, and its license is stated in [LICENSES.md](LICENSES.md).
   The reference digest of the manifest is pinned in `_banks.py`. Queries
   never write banks and never access the network.
+
+## Generated-bank compatibility
+
+`_prepare.py` owns explicit preparation, dependency plans, canonical identity,
+one-core cost estimates and the private forced-reproduction audit hook.
+`_banks.py` verifies schema-1 descriptors, file digests, sizes and production
+array structure; public queries never invoke its writer implicitly.
+Local generated banks have descriptors in `<cache>/generated/`, and never
+change the bundled manifest.
+
+`GENERATION_VERSION` in `_generate_gain.py` is part of every generated name.
+`test_certifying_source_digest_is_pinned` pins `_prepare._code_sha256()`:
+SHA-256 of each filename in `_SOURCE_FILES` (UTF-8), NUL, its exact source
+bytes, then NUL, in the declared order. Reads check it too: a bank from a
+certifying generator is accepted only if its recorded digest is listed for
+its generator version in `_banks._ACCEPTED_CODE`. Any change to these sources
+therefore requires a decision. Either the change is numerically neutral,
+proved by a byte-for-byte regression of the generated banks: add the new
+digest to the current version's set and update the pin. Or stored arrays or
+their interpretation can change: increment GENERATION_VERSION and give it its
+own set. Never remove or edit an existing digest: the published bank set
+carries version "1" and its digest. The initial integration uses version
+"1": added identity adapters and scope metadata leave every certifying
+kernel unchanged.
+
+The default preparation tests replace full generators with structurally
+valid trivial bounds. Real forced generation is opt-in:
+`CERTOUTAGE_SLOW_TESTS=1 python -m pytest tests/unit/test_prepare.py`.
+Set `CERTOUTAGE_CACHE_DIR` for an isolated store when running examples.
+
+## Published-bank compatibility
+
+`_fetch.py` owns explicit verified retrieval, safe archive validation,
+nonreplacement of existing banks and the all-combinations readiness check.
+Changing the published set requires copying its exact manifest bytes to
+`data/BANK_SET.json` and updating `BANK_SET_SHA256` together. Never obtain
+trust pins from a remote manifest. The five large external banks use
+`data/MANIFEST.json` pins, which must agree with the set's embedded entries.
+The registered mirrors are the published Zenodo record and GitHub release;
+the pinned files are identical on both.
+
+`tests/unit/test_fetch.py` uses small synthetic banks and local HTTP servers;
+it never needs a remote host. Its reference fixtures do need the five pinned
+large files. Real-deposit tests are opt-in with
+`CERTOUTAGE_BANKSET_DIR=/path/to/deposit`. Published-mirror controls are
+opt-in with `CERTOUTAGE_REAL_MIRRORS=1`. The private
+`_banks._withhold_embedded` context manager simulates absent package files;
+it is only an audit hook. Queries and dry runs must never fetch implicitly.
 
 ## Dependency policy
 

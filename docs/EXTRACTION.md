@@ -52,12 +52,12 @@ Each row is one source file. The full digests and destinations are in `EXTRACTIO
 | `campaigns/t20/banques/SIG_m3_N48.npz` | `src/certoutage/data/SIG_m3_N48.npz` | identical copy |
 | `campaigns/t20/banques/SIG_m3_N64.npz` | `src/certoutage/data/SIG_m3_N64.npz` | identical copy |
 | `campaigns/t20/banques/SIG_m3_N8.npz` | `src/certoutage/data/SIG_m3_N8.npz` | identical copy |
-| `campaigns/t20/banques/commun.npz` | `src/certoutage/data/commun.npz` | identical copy |
-| `campaigns/t20/banques/m2_N8.npz` | `src/certoutage/data/m2_N8.npz` | identical copy |
-| `campaigns/t20/banques/m3_N8.npz` | `src/certoutage/data/m3_N8.npz` | identical copy |
+| `campaigns/t20/banques/commun.npz` | `<cache>/fetched/commun.npz` (historically `src/certoutage/data/commun.npz`) | identical bytes; explicit retrieval, excluded from both distributions |
+| `campaigns/t20/banques/m2_N8.npz` | `<cache>/fetched/m2_N8.npz` (historically `src/certoutage/data/m2_N8.npz`) | identical bytes; explicit retrieval, excluded from both distributions |
+| `campaigns/t20/banques/m3_N8.npz` | `<cache>/fetched/m3_N8.npz` (historically `src/certoutage/data/m3_N8.npz`) | identical bytes; explicit retrieval, excluded from both distributions |
 | `campaigns/t20/code/composer.py` | `src/certoutage/_runtime.py` | selection of the Nakagami units128 grid |
-| `campaigns/t23/banques/N64.npz` | `src/certoutage/data/m1_N64.npz` | identical copy |
-| `campaigns/t23/banques/N8.npz` | `src/certoutage/data/m1_N8.npz` | identical copy |
+| `campaigns/t23/banques/N64.npz` | `<cache>/fetched/m1_N64.npz` (historically `src/certoutage/data/m1_N64.npz`) | identical bytes; explicit retrieval, excluded from both distributions |
+| `campaigns/t23/banques/N8.npz` | `<cache>/fetched/m1_N8.npz` (historically `src/certoutage/data/m1_N8.npz`) | identical bytes; explicit retrieval, excluded from both distributions |
 | `campaigns/t23/banques/SIG_12.npz` | `src/certoutage/data/SIG_12.npz` | identical copy |
 | `campaigns/t23/banques/SIG_16.npz` | `src/certoutage/data/SIG_16.npz` | identical copy |
 | `campaigns/t23/banques/SIG_32.npz` | `src/certoutage/data/SIG_32.npz` | identical copy |
@@ -108,3 +108,13 @@ coefficients, the real path-loss exponent and the PPP domain notes; the five
 [LOGIC_CHANGES.md](LOGIC_CHANGES.md)). `tests/unit/test_release.py` checks
 that each recorded digest is that of the file, and that every destination
 that differs from 0.1.0 is recorded (G37).
+
+
+0.4.0 (28 November 2026): the five large gain/common files above have
+left the source tree and both distributions. `EXTRACTION.json` preserves
+all original source and destination digests, and records each removed
+historical destination with `post_release_sha256: null` and an explanatory
+`post_release_change`. The unchanged `data/MANIFEST.json` remains the trust
+pin for `fetch_banks(8, 64)` and for every fetched read. The inventory test
+checks absence from the source and agreement of the historical digest with
+the manifest, including in a wheel-only test run.

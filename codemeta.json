@@ -2,8 +2,8 @@
   "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
   "@type": "SoftwareSourceCode",
   "name": "certoutage",
-  "version": "0.3.0",
-  "softwareVersion": "0.3.0",
+  "version": "0.4.0",
+  "softwareVersion": "0.4.0",
   "description": "Certified outage bounds for RIS-NOMA with source-side thermal energy harvesting. Extraction dated 24 November 2026 from the reproducibility archive that produced the submitted Letter's results; reproduces Table II identically.",
   "author": [
     {
@@ -14,7 +14,7 @@
     }
   ],
   "dateCreated": "2026-11-24",
-  "dateModified": "2026-11-27",
+  "dateModified": "2026-11-29",
   "license": "BSD-3-Clause AND MIT AND CC-BY-4.0",
   "programmingLanguage": "Python",
   "runtimePlatform": "Python >= 3.10; tested on Python 3.10 to 3.14 (Linux), 3.11 and 3.14 (macOS, Windows)",
@@ -54,6 +54,19 @@
       },
       "url": "https://hal.science/hal-05879102",
       "description": "submitted to IEEE Wireless Communications Letters"
+    },
+    {
+      "@type": "Dataset",
+      "name": "certoutage bank set for N in [8, 64]",
+      "author": {
+        "@type": "Person",
+        "givenName": "Victor",
+        "familyName": "Rabiet"
+      },
+      "version": "bankset-2026-11-28",
+      "identifier": "10.5281/zenodo.24630633",
+      "url": "https://doi.org/10.5281/zenodo.24630633",
+      "description": "Precomputed, SHA-256-pinned banks installed by fetch_banks; mirrored by the GitHub release bankset-2026-11-28."
     }
   ],
   "codeRepository": "https://github.com/HubHubHubHubHub/certoutage",
