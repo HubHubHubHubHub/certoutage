@@ -7,7 +7,7 @@ Certified outage bounds for RIS-NOMA with source-side thermal energy harvesting
 
 `certoutage` provides deterministic, two-sided outage bounds for the Letter's
 thermal RIS-NOMA model with two users and Poisson interference. Every result
-carries an explicit mathematical and numerical contract. Version **0.3.0** is
+carries an explicit mathematical and numerical contract. Version **0.4.0** is
 available from https://github.com/HubHubHubHubHub/certoutage.
 
 ## Installation
@@ -20,7 +20,7 @@ python -m pip install certoutage
 
 The test suite runs on every push on Ubuntu (Python 3.10 to 3.14), macOS
 and Windows (Python 3.11 and 3.14), with python-flint 0.9.0. The wheel is
-about **5.24 MB** (at most 6 MB). The wheel, source distribution and source
+at most **6 MB** (checked in CI). The wheel, source distribution and source
 tree omit five large banks: `m1_N8.npz`, `m1_N64.npz`, `m2_N8.npz`,
 `m3_N8.npz` and `commun.npz`. Their digests remain pinned in the package.
 
@@ -188,7 +188,7 @@ and tail remainder bounds; the default is M=2^18. The useful-gain bank is
 supplied or explicitly prepared; the environment is separate. The contract
 records bank filenames, SHA-256 digests, parameters and precision.
 
-For a new size (unreleased API), install the pinned bank set once before querying:
+For a new size (since 0.4.0), install the pinned bank set once before querying:
 
 ```python
 from certoutage import Model, fetch_banks, floor
@@ -276,11 +276,14 @@ See [CITATION.cff](CITATION.cff) and [codemeta.json](codemeta.json). Cite this
 extraction as:
 
 > Victor Rabiet (2026). certoutage: certified outage bounds for thermal
-> RIS-NOMA. Version 0.3.0, 27 November 2026. https://doi.org/10.5281/zenodo.24593641
+> RIS-NOMA. Version 0.4.0, 29 November 2026. https://doi.org/10.5281/zenodo.24509256
 
 Also acknowledge the original [archive](https://doi.org/10.5281/zenodo.24450534)
 and the [Letter](https://hal.science/hal-05879102). Software DOI: [10.5281/zenodo.24509256](https://doi.org/10.5281/zenodo.24509256)
-(all versions); version 0.3.0 is [10.5281/zenodo.24593641](https://doi.org/10.5281/zenodo.24593641).
+(all versions; Zenodo gives each release its own DOI there, the 0.3.0 release
+being [10.5281/zenodo.24593641](https://doi.org/10.5281/zenodo.24593641)).
+Results computed with banks from the published set should also cite the
+data record [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633).
 
 ## Licenses
 
@@ -294,7 +297,7 @@ modifications. The [original archive notice](docs/ARCHIVE_LICENSE.txt) and
 ## Roadmap — not implemented
 
 Possible future extensions are RIS without thermal harvesting, Rice fading
-and 3GPP channel models. None is implemented or certified in version 0.3.0.
+and 3GPP channel models. None is implemented or certified in version 0.4.0.
 
 ## Support, bugs and feature requests
 

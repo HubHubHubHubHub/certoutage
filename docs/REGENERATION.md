@@ -227,7 +227,8 @@ Estimated seconds on one CPU core, based on measured Linux runs:
 
 Local machines can take 1.3–1.7 times longer; these are estimates, not time
 limits. Small N is not a shortcut for the Rayleigh thermal calculation.
-`prepare(..., dry_run=True)` sums the missing entries only. The exact
+`prepare(..., dry_run=True)` sums the missing entries only; a missing pinned
+input (`commun.npz`) has no estimate (None), since it is downloaded. The exact
 thermal ratio and input-file SHA-256 digests are included in generated
 names. Chernoff bytes can depend on the machine's noncertifying binary64
 initial guess; compare nodewise overlap, not file identity across machines.

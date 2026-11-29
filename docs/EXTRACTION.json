@@ -427,7 +427,7 @@
     "post_release_sha256": {
       "src/certoutage/data/m1_N8.npz": null
     },
-    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, unreleased); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t23/banques/N64.npz",
@@ -438,7 +438,7 @@
     "post_release_sha256": {
       "src/certoutage/data/m1_N64.npz": null
     },
-    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, unreleased); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/m2_N8.npz",
@@ -449,7 +449,7 @@
     "post_release_sha256": {
       "src/certoutage/data/m2_N8.npz": null
     },
-    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, unreleased); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/m3_N8.npz",
@@ -460,7 +460,7 @@
     "post_release_sha256": {
       "src/certoutage/data/m3_N8.npz": null
     },
-    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, unreleased); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "campaigns/t20/banques/commun.npz",
@@ -471,7 +471,7 @@
     "post_release_sha256": {
       "src/certoutage/data/commun.npz": null
     },
-    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, unreleased); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
+    "post_release_change": "Removed from source, wheel and sdist (28 November 2026, 0.4.0); unchanged bytes remain available through fetch_banks(8, 64), pinned by data/MANIFEST.json; see docs/LOGIC_CHANGES.md."
   },
   {
     "source": "expected/campaign_decisions/MINORANTS_N20.json",
@@ -605,7 +605,7 @@
     "post_release_sha256": {
       "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, unreleased); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "campaigns/t20/code/composer.py",
@@ -616,7 +616,7 @@
     "post_release_sha256": {
       "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, unreleased); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "nakagami/code/thermal.py",
@@ -627,7 +627,7 @@
     "post_release_sha256": {
       "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, unreleased); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
   },
   {
     "source": "ppp/code/oracles.py",
@@ -636,9 +636,9 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "dimensioning with a configurable grid, exact decimal comparisons and new public statuses; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "5c1600d0e5fc44dc1f8cb80978724200c5e2202dcb7c41c6790f1f3658f37b78"
+      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (unreleased, 2026-11-28); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
   },
   {
     "source": "ppp/code/minorants.py",
@@ -647,8 +647,8 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "J_max: analytic distribution and integration for new cases; central certificates provided; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "5c1600d0e5fc44dc1f8cb80978724200c5e2202dcb7c41c6790f1f3658f37b78"
+      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (unreleased, 2026-11-28); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
   }
 ]

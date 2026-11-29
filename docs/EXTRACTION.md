@@ -110,7 +110,7 @@ that each recorded digest is that of the file, and that every destination
 that differs from 0.1.0 is recorded (G37).
 
 
-Unreleased (28 November 2026): the five large gain/common files above have
+0.4.0 (28 November 2026): the five large gain/common files above have
 left the source tree and both distributions. `EXTRACTION.json` preserves
 all original source and destination digests, and records each removed
 historical destination with `post_release_sha256: null` and an explanatory

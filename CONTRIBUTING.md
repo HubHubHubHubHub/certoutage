@@ -136,13 +136,17 @@ change the bundled manifest.
 `GENERATION_VERSION` in `_generate_gain.py` is part of every generated name.
 `test_certifying_source_digest_is_pinned` pins `_prepare._code_sha256()`:
 SHA-256 of each filename in `_SOURCE_FILES` (UTF-8), NUL, its exact source
-bytes, then NUL, in the declared order. Any change to these sources requires
-both updating the pin and an explicit decision about GENERATION_VERSION.
-Increment it if stored arrays or their interpretation can change; document
-why it can stay unchanged otherwise. The initial integration uses version
+bytes, then NUL, in the declared order. Reads check it too: a bank from a
+certifying generator is accepted only if its recorded digest is listed for
+its generator version in `_banks._ACCEPTED_CODE`. Any change to these sources
+therefore requires a decision. Either the change is numerically neutral,
+proved by a byte-for-byte regression of the generated banks: add the new
+digest to the current version's set and update the pin. Or stored arrays or
+their interpretation can change: increment GENERATION_VERSION and give it its
+own set. Never remove or edit an existing digest: the published bank set
+carries version "1" and its digest. The initial integration uses version
 "1": added identity adapters and scope metadata leave every certifying
-kernel unchanged. The descriptor records this digest, but reads deliberately
-check name/version, not the current source digest.
+kernel unchanged.
 
 The default preparation tests replace full generators with structurally
 valid trivial bounds. Real forced generation is opt-in:

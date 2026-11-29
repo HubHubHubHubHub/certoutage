@@ -203,7 +203,10 @@ caller's arithmetic context even on failure. Local calculation writes only
 `fetched`, `cached` and `generated`; a dry-run plan uses `missing` for absent banks. Its digest
 and size are then None, and its stored name is None until all input digests
 are known. `seconds` measures the operation; `estimated_seconds` is a pair
-of estimated minimum/maximum seconds on one CPU core for a missing bank.
+of estimated minimum/maximum seconds on one CPU core for a missing bank. It
+is None for a missing pinned input (`commun.npz`): such a file is downloaded
+by `fetch_banks`, never calculated, and `prepare` refuses it before any
+calculation.
 The plan uses metadata only, does no calculation or writing, and is suitable
 for `dataclasses.asdict`. See [cost estimates](REGENERATION.md#generation-scope-reachable-through-prepare).
 
@@ -213,7 +216,18 @@ a `fetch_banks(N)` call with the approximate archive size from the pinned
 index, and the exact prepare call with its estimated calculation cost. Present corrupt banks raise
 `IntegrityError`; preparation never silently repairs them. Analytic results
 retain their analytic contracts, but the query's route is checked for bank
-readiness first. A generated read bank sets `Contract.source` to
+readiness first. The direct no-interference route (gain bank and
+`commun.npz`) exists only for the historical sizes (N = 8, 64 for m = 1;
+N = 8 for m = 2, 3). At any other N, every query of the model, λ = 0, g = 0
+and `interference="none"` included, goes through `SIG_{N}` (or its Nakagami
+analogue) and raises `BankNotAvailable` until that bank is ready. The check
+also precedes answers that need no bank (the zero C-INR floor, d = inf):
+at such an N they too wait for `prepare` or `fetch_banks`. This is stricter
+than necessary, never less safe. At a prepared Nakagami size (m = 2, 3, any N
+other than 8) the thermal bank has one node per 1/16 dB and a query uses the
+two neighbours, so enclosures are wider than on the direct route: for N = 9,
+m = 2 without interference, 7 % relative width near 0.37 and 28 % near 1e-10.
+A generated read bank sets `Contract.source` to
 `generated-banks`, even when the environment is also calculated locally.
 The receipt contains its stored name and SHA-256. Notes record logical name,
 N, m, thermal ratio 10, 160 bits, generation version and descriptor versions

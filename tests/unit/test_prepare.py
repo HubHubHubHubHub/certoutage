@@ -146,7 +146,8 @@ def test_dry_run_is_an_immutable_ordered_plan(monkeypatch):
     plan = co.prepare(co.Model(N=21), gain="chernoff", dry_run=True)
     assert [r.logical for r in plan] == ["m1_N21.npz", "SIG_21.npz", "C_N21.npz", "SIG_C_21.npz", "commun.npz"]
     assert all(r.origin == "missing" and r.sha256 is None and r.bytes is None for r in plan)
-    assert [r.estimated_seconds for r in plan] == [(24., 24.), (370., 950.), (3., 11.), (130., 260.), (0., 0.)]
+    # commun.npz is a pinned input: downloaded, never calculated, hence no estimate.
+    assert [r.estimated_seconds for r in plan] == [(24., 24.), (370., 950.), (3., 11.), (130., 260.), None]
     assert plan[0].stored_name and plan[1].stored_name is None
     with pytest.raises(FrozenInstanceError):
         plan[0].origin = "generated"
@@ -230,8 +231,40 @@ def test_thermal_identity_is_canonical_and_depends_on_inputs(fast_generators, mo
 
 
 def test_certifying_source_digest_is_pinned():
+    # Changing a certifying source needs either a byte-for-byte regression and a
+    # new accepted digest for the current version, or a new GENERATION_VERSION.
     assert gen.GENERATION_VERSION == "1"
     assert prep._code_sha256() == "ac37fc23817e3a505eac30c8a564e5401df6bcf4043cb74fbcd8fe620c080b3d"
+    assert prep._code_sha256() in _banks._ACCEPTED_CODE[gen.GENERATION_VERSION]
+    # Published banks carry this digest: it can never leave the table.
+    assert "ac37fc23817e3a505eac30c8a564e5401df6bcf4043cb74fbcd8fe620c080b3d" in _banks._ACCEPTED_CODE["1"]
+
+
+def test_bank_from_unaccepted_generator_code_is_refused():
+    # Audit of 29/11/2026, I2: a generated bank whose descriptor records other
+    # generator code (or none) is refused at read time, for plans and queries.
+    plan = co.prepare(co.Model(N=21), gain="chernoff", dry_run=True)
+    row = next(r for r in plan if r.logical == "m1_N21.npz")
+    arrays = {"N": np.array(21, dtype=np.int64)}
+    family, parameters, generator = prep._identity("m1_N21.npz")
+    for code in ("f" * 64, None):
+        recorded = dict(generator) if code is None else dict(generator, code_sha256=code)
+        stored = _banks._generated_name(family, parameters, recorded)
+        assert stored == row.stored_name
+        content = _banks._serialize_arrays(arrays)
+        directory = _banks.cache_dir() / "generated"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / stored).write_bytes(content)
+        descriptor = {
+            "schema": 1, "name": stored, "sha256": sha256(content).hexdigest(), "bytes": len(content),
+            "origin": "generated", "family": family, "parameters": parameters, "generator": recorded,
+            "certoutage_version": "0.4.0", "python_flint_version": "0.9.0", "numpy_version": "2",
+            "created_utc": "2026-11-29T00:00:00Z"}
+        (directory / stored).with_suffix(".json").write_text(json.dumps(descriptor))
+        with pytest.raises(_banks.IntegrityError, match="does not accept"):
+            _banks.arrays(stored)
+        with pytest.raises(_banks.IntegrityError, match="does not accept"):
+            co.prepare(co.Model(N=21), dry_run=True)
 
 
 def _rewrite(row, transform):
@@ -451,3 +484,12 @@ def test_malformed_thermal_identity_is_an_integrity_error(fast_generators):
     name = _banks._store_generated(meta["family"], parameters, meta["generator"], _banks.arrays(row.logical))
     with pytest.raises(co.IntegrityError, match="structure"):
         _banks.arrays(name)
+
+
+@pytest.mark.parametrize("value", [["exact"], {"exact": 1}, None, 1])
+def test_unhashable_or_nonstring_options_are_explicit_errors(value):
+    # Audit of 29/11/2026, m2: the explicit ValueError, never a TypeError.
+    with pytest.raises(ValueError, match="gain must be"):
+        co.prepare(co.Model(N=9), gain=value, dry_run=True)
+    with pytest.raises(ValueError, match="interference must be"):
+        co.outage_enclosure(co.Model(), 1, 20, interference=value)

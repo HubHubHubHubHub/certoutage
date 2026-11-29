@@ -31,9 +31,10 @@ def _validate(model: Model, user: int, gain: Gain, interference: Interference,
         raise TypeError("model and numerics must be a Model and a Numerics")
     if type(user) is not int or user not in (1, 2):
         raise ValueError("user must be the integer 1 or 2")
-    if gain not in _METHODS:
+    # Strings first: an unhashable value must give this error, not a TypeError.
+    if not isinstance(gain, str) or gain not in _METHODS:
         raise ValueError("gain must be 'exact', 'eq3' or 'chernoff'")
-    if interference not in _KINDS:
+    if not isinstance(interference, str) or interference not in _KINDS:
         raise ValueError("interference must be 'PPP', 'Gamma', 'mean' or 'none'")
     generation_scope(gain, model.m, model.N)
 

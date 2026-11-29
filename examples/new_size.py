@@ -25,7 +25,9 @@ def main() -> None:
     start = perf_counter()
     model = Model(N=args.N, m=args.m, lam="0.2", eta=3)
     plan = prepare(model, gain=args.gain, dry_run=True)
-    estimate = [sum(row.estimated_seconds[i] for row in plan) for i in (0, 1)]
+    # A missing pinned input (commun.npz) has no calculation estimate: it is downloaded.
+    estimate = [sum(row.estimated_seconds[i] for row in plan if row.estimated_seconds is not None)
+                for i in (0, 1)]
     cost = (f"Estimated preparation: {estimate[0]:g}--{estimate[1]:g} seconds on one CPU core; "
             "local machines can take 1.3--1.7 times longer.")
     if not args.json:
@@ -38,7 +40,9 @@ def main() -> None:
             print(json.dumps(result, indent=2))
         else:
             for row in plan:
-                print(f"  {row.logical}: {row.origin}, {row.estimated_seconds} seconds")
+                cost = ("download with fetch_banks" if row.estimated_seconds is None
+                        else f"{row.estimated_seconds} seconds")
+                print(f"  {row.logical}: {row.origin}, {cost}")
         return
     prepared = prepare(model, gain=args.gain)
     result["prepared"] = [asdict(row) for row in prepared]

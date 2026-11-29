@@ -103,6 +103,8 @@ def synthetic(tmp_path_factory, reference_bank_cache):
             contents, banks = {}, []
             for logical in dict.fromkeys(logicals):
                 family, parameters, generator = prep._identity(logical)
+                # As prepare and the published set do: record the certifying code digest.
+                generator = dict(generator, code_sha256=prep._code_sha256())
                 name = _banks._generated_name(family, parameters, generator)
                 content = _packed_arrays(_arrays(family, N, parameters['m']))
                 meta = dict(schema=1, name=name, sha256=sha256(content).hexdigest(), bytes=len(content),

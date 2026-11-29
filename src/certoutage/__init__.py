@@ -7,7 +7,7 @@ from ._banks import IntegrityError, BankNotAvailable
 from ._prepare import prepare, PreparedBank
 from ._fetch import fetch_banks, BankDownloadError
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = ["Model", "Numerics", "SNRGrid", "Contract", "Enclosure", "SNRDecision",
            "ComparisonRow", "ThresholdDifference", "outage_enclosure", "floor",
            "required_snr", "compare_approximations", "largest_interferer_bound",

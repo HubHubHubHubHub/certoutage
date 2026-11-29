@@ -118,7 +118,8 @@ def _independent_transform(s, m):
 def independent_integrals():
     # Extra guard bits keep large-argument Bessel cancellations narrow.
     with rt.arithmetic(256):
-        return [(m, s, _independent_transform(s, m)) for m in (2, 3)
+        # m = 1 included so that Statement D2 is tested for Rayleigh too (audit of 29/11/2026, m3).
+        return [(m, s, _independent_transform(s, m)) for m in (1, 2, 3)
                 for c in (arb(20)/96, arb(20)/232, arb(1), arb(3))
                 for t in (arb(0), arb(2), arb.pi()*(1 << 19)/232)
                 for s in (acb(c, t),)]
@@ -207,7 +208,7 @@ def test_variation_frequency_bound(independent_integrals):
             if not s.imag.is_zero():
                 assert abs(value) <= (nak.variation(m)+s.real)/abs(s.imag)
                 checked+=1
-        assert checked >= 12
+        assert checked >= 24
 
 
 @pytest.fixture(scope="module")

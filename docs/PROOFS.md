@@ -485,8 +485,11 @@ inequality on f_V' = C_m[(2m − 1)a^(2m−2)K_0(ba) − b a^(2m−1)K_1(ba)], a
 integration by parts with zero boundary terms, and ∫_0^∞ a^(p−1)K_0(ba) da
 = 2^(p−2) b^(−p) Γ(p/2)² for p = 2m − 1). Then integrate
 ∫ e^(−ita)(e^(−ca) f_V(a)) da by parts: |(e^(−ca)f_V)'| ≤ |f_V'| + c f_V and
-∫ f_V = 1. ∎ (In fact ∫|f_V'| = 2 max f_V, since f_V is unimodal; V_m
-exceeds it by a factor 3.37, 4.84 and 5.99 for m = 1, 2, 3. The bound
+∫ f_V = 1. ∎ (In fact ∫|f_V'| = 2 max f_V, since f_V is unimodal: the sign
+of f_V'(a) is that of 2m − 1 − r(ba), with r(x) = xK_1(x)/K_0(x), and
+r'(x) = x[(K_1/K_0)² − 1] > 0, r(0+) = 0, r(+∞) = +∞. This is not needed for
+the bound. V_m exceeds 2 max f_V by a factor 3.37, 4.84 and 5.99 for
+m = 1, 2, 3. The bound
 |𝓛_m(s)| ≤ V_m/|s| also holds; the package keeps the Letter's V_m + c.)
 
 **Lemma D0 (Fourier identity).** F_N is continuous and F_N(0) = 0 (G has a
@@ -551,8 +554,8 @@ they are not a bound of F_N.
 integer N ≥ 1 with M even and M ≥ N, every m ∈ {1, 2, 3} and every c ∈ (0, b).
 The package range N ∈ [8, 64] is therefore not a validity limit: it comes
 from cost, the thermal grid and the validation campaign. On that range, with
-M = 2^19, the largest analytic terms are (`sessions` value, recomputed in
-Arb at 160 bits): e^(20) R_A ≤ 10^(−19.79), 10^(−18.41), 10^(−17.25) for
+M = 2^19, the largest analytic terms are (the formulas above, evaluated in
+Arb at 160 bits for every N and m of the range): e^(20) R_A ≤ 10^(−19.79), 10^(−18.41), 10^(−17.25) for
 m = 1, 2, 3 (attained at N = 8), and τ_A ≤ 10^(−37.9) (at N = 9), so
 τ_A a_0 < 10^(−46). All are below half a unit in the last place of 1; the
 width of `exact` is set by outward rounding.
@@ -562,11 +565,20 @@ test_laplace_independent_integral` (Statement D1, m = 1, Acb quadrature at
 c = 20/96, 20/144, 20/232, 1, 1.9, with t = 0 on the cut); `test_comparator_
 generators.py::test_nakagami_independent_integral` (D1, m = 2, 3);
 `::test_tail_transform_at_minus_one` (D1 and D4 at s = −1, m = 1, 2, 3,
-against the moment series Σ E[V^k]/k!); `::test_variation_independent_maximum`
-and `::test_variation_frequency_bound` (D2). Tests through the package:
-`test_gain_generator.py::test_kernel_remainder_guards` (M odd, M < N refused),
-`::test_alias_is_one_sided` (the sign of the aliasing interval),
-`::test_gain_period_integer_grid` (the integer period). No test of their own:
-Lemma D0, the inequality of Statement D3 and the factor 2 (the remainder is
-below rounding at M = 2^19; at reduced grids `test_embedded_gain_overlap`
-only checks overlap with the archived banks).
+against the moment series Σ E[V^k]/k!); `::test_variation_frequency_bound`
+(D2, m = 1, 2, 3, at 24 points of the independent quadrature);
+`::test_variation_independent_maximum` (2 max f_V < V_m, which tests D2
+through the unimodality above); `test_new_sizes.py::
+test_new_size_independent_reference` (the certificate at N = 13, m = 1 and
+N = 63, m = 3, sizes outside the archive, against a different inversion:
+period 2B + 7, damping 34, direct sum without DFT or half weight, transform by
+2F1, with a rigorous truncation bound). Tests through the package:
+`test_new_sizes.py::test_new_size_grids_overlap` (at N = 9, 13, 63, the
+certificates at M = 2^10, where R_A is visible, and 2^14 meet at every
+common node), `test_gain_generator.py::test_kernel_remainder_guards`
+(M odd, M < N refused), `::test_alias_is_one_sided` (the sign of the
+aliasing interval), `::test_gain_period_integer_grid` (the integer period).
+No test of their own: Lemma D0, and the factor e^(cx) and the factor 2 of
+Statement D3. R_A is far from attained, so removing e^(cx) from the
+remainder is not detected by the tests above (a mutation check of the
+release review); these rest on the proof.

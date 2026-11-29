@@ -315,7 +315,7 @@ and `::test_lambda_window_near_two`. A before/after capture of the suite
 is compared by `float.hex` (session S19b).
 
 
-## Ported gain and signal generators (27 November 2026, unreleased)
+## Ported gain and signal generators (27 November 2026, 0.4.0)
 
 `_generate_gain.py` ports the Rayleigh inversion and the signal-bank point
 loop with their original arithmetic order. It imports the existing Laplace
@@ -348,7 +348,7 @@ correction below, gave the same result for every array and file. Costs are
 recorded in REGENERATION.md.
 
 
-## Thermal cell containing −κ (27 November 2026, unreleased)
+## Thermal cell containing −κ (27 November 2026, 0.4.0)
 
 `thermal_levels` sets the minimum of |kappa+z| to zero on every closed cell
 containing -kappa. Other extrema come from exact rational endpoint values,
@@ -383,7 +383,7 @@ remain the direct test of the correction. Monte Carlo at nondefault shifts
 is outside this change.
 
 
-## Ported integer Nakagami generation (27 November 2026, unreleased)
+## Ported integer Nakagami generation (27 November 2026, 0.4.0)
 
 The new pure `_nakagami` kernel and the separate m=2,3 path in
 `_generate_gain` preserve the operations of the historical T20 amplitude
@@ -411,7 +411,7 @@ also check the frequency bound. Full-size replay results and costs are in
 REGENERATION.md.
 
 
-## Ported Rayleigh Chernoff generation (27 November 2026, unreleased)
+## Ported Rayleigh Chernoff generation (27 November 2026, 0.4.0)
 
 `_chernoff` replaces only the noncertifying initial root guess: binary64
 bisection and `math.lgamma` need no optional optimizer. The Arb moments,
@@ -442,7 +442,7 @@ endpoint from the right and upper endpoint from the left at 1/128 dB.
 This remains a propagated comparator, never a two-sided outage certificate.
 
 
-## Complete generation scope (27 November 2026, unreleased)
+## Complete generation scope (27 November 2026, 0.4.0)
 
 `generation_scope` accepts exact/eq3 for integer m=1,2,3 and integer N=8..64,
 and Chernoff for m=1 only. Booleans, nonintegers, other m/N, and unported
@@ -456,7 +456,7 @@ are optional previously computed results, not a prerequisite for a new N.
 The public API, its validation and its cache/bank access remain unchanged.
 
 
-## Explicit useful-gain preparation (28 November 2026, unreleased)
+## Explicit useful-gain preparation (28 November 2026, 0.4.0)
 
 Model accepts exact integer N in [8, 64]; construction remains pure. Chernoff
 validation delegates to generation_scope (m=1 only). The route stays direct
@@ -484,7 +484,7 @@ comparisons exercise the integration; Chernoff comparisons use overlap
 because its binary64 initial root guess is noncertifying and machine dependent.
 
 
-## Explicit verified bank retrieval (28 November 2026, unreleased)
+## Explicit verified bank retrieval (28 November 2026, 0.4.0)
 
 The new `_fetch` module installs the precomputed bank set only on explicit
 `fetch_banks` or `prepare(fetch=True)` calls. The package pins the exact
@@ -515,7 +515,7 @@ and without package copies, and a local TLS control verifies both certificate
 rejection and explicit CA trust. The full suite also runs under python -O.
 
 
-## Small distributions and explicit large-bank installation (28 November 2026, unreleased)
+## Small distributions and explicit large-bank installation (28 November 2026, 0.4.0)
 
 The source tree, wheel and sdist no longer contain m1_N8.npz, m1_N64.npz,
 m2_N8.npz, m3_N8.npz or commun.npz. Their historical and published digests
@@ -525,14 +525,16 @@ no numerical kernel, API, route, descriptor or contract changes. One
 refusal moves earlier: `prepare` now raises `BankNotAvailable` before any
 generation when a pinned input that is never calculated locally (the common
 bank) is not installed, instead of after the useful-gain calculation; the
-message names `fetch_banks(N)` with its download size, or `fetch=True`. The wheel is about 5.24 MB, with a checked ceiling of 6 MB. The
+message names `fetch_banks(N)` with its download size, or `fetch=True`. The wheel was 5,236,029 bytes at this change, under a checked
+ceiling of 6 MB. The
 sdist retains the small data, tests with their unchanged fixtures, and docs.
 
 Table II, Figure 1 and all PPP regressions run from the wheel alone. Table I
 and the direct no-interference routes require explicit fetch_banks(8, 64).
 The common bank is also needed by local thermal-bank generation. Dry-run
-plans now report that missing shared input explicitly, with zero local
-preparation cost; they still perform no calculation or writes.
+plans now report that missing shared input explicitly; they still perform
+no calculation or writes. (At this change its estimate was (0, 0); since the
+0.4.0 release review it is None, see the next section.)
 
 The remote_banks marker covers the cases that need these files, including
 reference fixtures. Test sources are verified before use and independently
@@ -542,3 +544,36 @@ runs both wheel-only offline tests and the full bank-dependent suite with
 an Actions cache. Existing real-network and local-deposit opt-ins remain
 explicit. Release checks cover both archives, the size ceiling, corrupt
 sources, cache redirection and incorrect marking of Table II.
+
+
+## Release review of 0.4.0 (29 November 2026, 0.4.0)
+
+`docs/PROOFS.md` § 7 states and proves, for every integer N, what the
+generated useful-gain banks rest on (transform formula and its branches,
+frequency majorant, truncation remainder with M even and M >= N, tail and
+one-sided aliasing). A new independent test checks L(-1, m), the input of
+the tail bound, against the moment series of E exp(V).
+
+One field changes in `_prepare.py`: in a dry-run plan, a missing pinned
+input (`commun.npz`) now has `estimated_seconds=None` instead of (0, 0),
+because it is downloaded, never calculated; plan sums skip it. The refusal
+message, the generated banks and every numerical result are unchanged.
+
+`_banks.py`: a bank whose descriptor names a certifying generator
+(`certoutage._generate_gain.*`, `certoutage._chernoff.*`) is read only if
+its recorded `code_sha256` is accepted for its generator version
+(`_ACCEPTED_CODE`); otherwise reading, planning and preparing raise
+`IntegrityError` with the remedy (remove the pair, prepare again). Before,
+`code_sha256` was recorded but never checked, so a bank made by changed code
+under an unchanged GENERATION_VERSION would have been read. Every bank of the
+published set and every bank written by `prepare` carries the accepted digest
+of the current sources, so no existing bank is refused. A future source
+change either adds its digest to the current version, after a byte-for-byte
+regression, or introduces a new generator version.
+
+`api.py`: non-string `gain` or `interference` values (including unhashable
+ones) raise the explicit `ValueError` instead of a `TypeError`.
+
+Not changed, now documented in `API.md`: since 0.4.0 the bank-readiness check
+precedes every query of a model at a size N without a direct route, so even
+the analytic answers (zero C-INR floor, d = inf) wait for the bank there.

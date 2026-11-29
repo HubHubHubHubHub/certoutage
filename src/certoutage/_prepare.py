@@ -36,7 +36,9 @@ class PreparedBank:
 
     ``seconds`` is measured elapsed time. ``estimated_seconds`` is a lower /
     upper estimate on one CPU core, nonzero only for a missing bank in a plan.
-    Entries returned by fetch_banks have estimated_seconds=None.
+    It is None for a missing pinned input (such as commun.npz), which is
+    downloaded by fetch_banks and never calculated, and for every entry
+    returned by fetch_banks.
     Missing entries have no digest or size; their stored name is unknown until
     their input digests are available. A plan performs no calculation or write.
     """
@@ -141,7 +143,8 @@ def _entry(logical: str) -> PreparedBank:
         meta = _metadata(logical)
     except _banks.BankNotAvailable:
         if _banks._is_embedded(logical):
-            return PreparedBank(logical, logical, "missing", None, None)
+            # A pinned input is downloaded, never calculated: no calculation estimate.
+            return PreparedBank(logical, logical, "missing", None, None, estimated_seconds=None)
         try:
             stored = _stored_name(logical)
         except _banks.BankNotAvailable:
@@ -185,8 +188,8 @@ def _require_ready(model: Model, gain: Gain, interference: str = "PPP", *, large
             missing.append(logical)
     if missing:
         plan = _plan(model, gain)
-        lower = sum(row.estimated_seconds[0] for row in plan)
-        upper = sum(row.estimated_seconds[1] for row in plan)
+        lower = sum(row.estimated_seconds[0] for row in plan if row.estimated_seconds is not None)
+        upper = sum(row.estimated_seconds[1] for row in plan if row.estimated_seconds is not None)
         call = f'certoutage.prepare(Model(N={model.N}, m={model.m}), gain="{gain}")'
         from ._fetch import _download_bytes
         megabytes = _download_bytes(model.N) / 1_000_000

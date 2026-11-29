@@ -3,9 +3,11 @@
 Embedded digests are pinned through the manifest. Generated descriptors detect
 corruption, truncation, interrupted writes, process races and a changed
 generator name or version; the writer also refuses to keep a stored bank whose
-arrays differ from the ones it was asked to store. A generator whose code
-changes under the same name and version is not detected at read time; the
-optional code_sha256 is recorded in the descriptor, not checked.
+arrays differ from the ones it was asked to store. For the certifying
+generators, the descriptor's code_sha256 (digest of the generator sources) must
+be one this version accepts for that generator version (`_ACCEPTED_CODE`):
+a bank made by other code is refused at read time. For other generator names
+code_sha256 stays optional and unchecked.
 They do not defend against a local adversary rewriting both bank and descriptor.
 Fetched copies of embedded banks use the same pinned manifest digests.
 Only an explicit call to the internal writer creates directories or files.
@@ -41,6 +43,17 @@ _DESCRIPTOR_FIELDS = {
     "schema", "name", "sha256", "bytes", "origin", "family", "parameters",
     "generator", "certoutage_version", "python_flint_version", "numpy_version",
     "created_utc",
+}
+# Certifying generators (those reached by prepare and by the published bank
+# set) and, per generator version, the accepted digests of their source files
+# (`_prepare._code_sha256`). A bank from such a generator is read only if its
+# descriptor records an accepted digest. A source change that is proved
+# numerically neutral (byte-for-byte regression) adds its digest to the
+# current version; any other change needs a new GENERATION_VERSION. Never
+# remove or edit an entry: published banks carry these digests.
+_CERTIFYING_GENERATORS = ("certoutage._generate_gain.", "certoutage._chernoff.")
+_ACCEPTED_CODE = {
+    "1": frozenset({"ac37fc23817e3a505eac30c8a564e5401df6bcf4043cb74fbcd8fe620c080b3d"}),
 }
 
 
@@ -133,6 +146,13 @@ def _validate_descriptor(descriptor: dict, name: str) -> None:
     expected = _generated_name(descriptor["family"], descriptor["parameters"], descriptor["generator"])
     if expected != name:
         raise ValueError("Descriptor parameters or generator do not match the bank name")
+    generator = descriptor["generator"]
+    if generator["name"].startswith(_CERTIFYING_GENERATORS) and (
+            generator.get("code_sha256") not in _ACCEPTED_CODE.get(generator["version"], ())):
+        raise ValueError(
+            f"bank made by generator code (code_sha256={generator.get('code_sha256')}, "
+            f"version {generator['version']}) that this certoutage version does not accept; "
+            "remove the bank and its descriptor, then prepare it again")
 
 
 def _generated_descriptor(name: str) -> dict:

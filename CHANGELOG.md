@@ -1,10 +1,36 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-11-29
 
+General interface, part II: every integer N in [8, 64]. Useful-gain and
+thermal banks for a new size come from the published, pinned bank set
+(`fetch_banks`) or from explicit local preparation (`prepare`); no query
+downloads or calculates a bank silently. The inversion behind the new banks
+is stated and proved for every N in `docs/PROOFS.md` § 7, and was reviewed
+independently before release. The five large banks leave the distributions
+(wheel at most 6 MB). Letter-default results are unchanged: every regression,
+Table II included, is identical bit for bit to 0.3.0.
+
+Known limitations: at a size without a direct route, answers that need no
+bank (zero C-INR floor, d = inf) also wait for its thermal bank; prepared
+Nakagami sizes give wider enclosures than the direct route (`docs/API.md`).
+
+- `docs/PROOFS.md` § 7: the useful-gain inversion for every integer N
+  (transform and branches, frequency majorant, truncation remainder with
+  M even and M >= N, tail and one-sided aliasing). The range [8, 64] is not a
+  validity limit. New independent test of L(-1, m) for the tail bound.
+- Dry-run plans give `estimated_seconds=None` for a missing pinned input
+  (`commun.npz`), which is downloaded, not calculated (was (0, 0)).
+- A bank made by a certifying generator is read only if its descriptor's
+  source digest is accepted for its generator version; banks made by other
+  code raise `IntegrityError` (published and prepared banks are accepted).
+- Gain banks at sizes outside the archive are tested against an independent
+  inversion and across Fourier grids; the frequency majorant is tested for
+  m = 1 too.
+- Non-string or unhashable `gain` / `interference` values raise `ValueError`.
 - Remove the five large gain/common banks from the source tree, wheel and
   sdist; retain their pins and retrieve them explicitly with `fetch_banks(8, 64)`.
-  The wheel is about 5.24 MB (at most 6 MB); Table II and all PPP regressions
+  The wheel is at most 6 MB (checked in CI); Table II and all PPP regressions
   work offline from the wheel alone. No numerical code or contract changes.
 - `prepare` refuses before any generation when the common input bank is not
   installed, and names `fetch_banks(N)` (or `fetch=True`); it no longer
