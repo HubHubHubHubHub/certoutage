@@ -172,7 +172,7 @@ class SNRGrid:
         if not -1000 <= a < b <= 1000 or h <= 0 or h > b - a:
             raise ValueError("grid: -1000 <= start < stop <= 1000 and 0 < step <= stop-start")
         if any((x * 128).denominator != 1 for x in (a, b, h)):
-            raise ValueError("the grid must use exact multiples of 1/128 dB")
+            raise ValueError("grid: start, stop and step must be exact multiples of 1/128 dB")
         if (b - a) % h:
             raise ValueError("stop-start must be a multiple of step")
         for n, x in (("start", a), ("stop", b), ("step", h)):
@@ -218,7 +218,7 @@ class Enclosure:
     def __post_init__(self) -> None:
         if not (math.isfinite(self.lower) and math.isfinite(self.upper)
                 and 0 <= self.lower <= self.upper <= 1):
-            raise ArithmeticError(f"invalid probability enclosure: {self.lower}, {self.upper}")
+            raise ArithmeticError(f"Invalid probability enclosure: {self.lower}, {self.upper}")
 
     def as_dict(self) -> dict[str, float]:
         """The two raw bounds, e.g. for the archive regressions."""

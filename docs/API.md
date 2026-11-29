@@ -1,5 +1,9 @@
 # Public API
 
+The public API is the set of names in `certoutage.__all__`, imported from
+`certoutage`; [STABILITY.md](STABILITY.md) lists them, with the exception
+hierarchy and the rules on versions and deprecation.
+
 Every public entry point is type-annotated. The objects are immutable
 dataclasses; `dataclasses.asdict` gives a JSON export (replace ±∞ by a text
 representation for strict JSON when a threshold is censored).
@@ -128,7 +132,8 @@ are compared exactly (`"0.25"` equals `"1/4"`); equivalent decimal spellings
 of the other fields are accepted. The gain comparator and the
 interference model may differ, so that approximations can be compared.
 A missing target or comparison parameter, for instance in a decision built
-by hand, is rejected with `ValueError`. The function subtracts directly:
+by hand, is rejected with `ValueError`; an argument that is not an
+`SNRDecision` raises `TypeError`. The function subtracts directly:
 `[a.lower - b.upper, a.upper - b.lower]`. For the total error, compare
 Eq. (3) + mean with exact + PPP directly; do not add two intervals that
 contain a shared threshold.
@@ -167,7 +172,9 @@ computation takes place.
 
 ## Integrity and concurrency
 
-A SHA-256 mismatch raises `IntegrityError` before `numpy.load`.
+`IntegrityError`, `BankNotAvailable` and `BankDownloadError` derive from
+`CertoutageError`, and keep their built-in bases (`RuntimeError`,
+`LookupError`). A SHA-256 mismatch raises `IntegrityError` before `numpy.load`.
 `allow_pickle=False` is enforced. `clear_cache()` frees the calculation
 objects and forces verification on the next reads. Changing a bank on disk
 does not retroactively change arrays that are already loaded.
@@ -247,8 +254,9 @@ bank and the large direct-route banks required by that N are fetched only
 when absent from the package and the verified local store.
 
 Locations are selected in this order: explicit `url=`, nonempty
-`CERTOUTAGE_BANKS_URL`, then the package's ordered mirrors,
-`certoutage._fetch.MIRRORS`:
+`CERTOUTAGE_BANKS_URL`, then the package's ordered mirrors (listed here for
+information; the private `certoutage._fetch.MIRRORS` that holds them is not
+part of the API):
 
 1. the Zenodo data record 24630633, DOI
    [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633)

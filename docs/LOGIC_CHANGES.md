@@ -577,3 +577,21 @@ ones) raise the explicit `ValueError` instead of a `TypeError`.
 Not changed, now documented in `API.md`: since 0.4.0 the bank-readiness check
 precedes every query of a model at a size N without a direct route, so even
 the analytic answers (zero C-INR floor, d = inf) wait for the bank there.
+
+## API review before 1.0 (29 November 2026, unreleased)
+
+No calculation, bank, contract or decision changes. Before and after
+outputs of every test were compared in both test configurations (`float.hex`).
+
+- `_banks.py`: new `CertoutageError(Exception)`; `IntegrityError` and
+  `BankNotAvailable` now also derive from it. Their built-in bases and the
+  conditions under which they are raised are unchanged, so every existing
+  handler still catches them.
+- `api.py`: `threshold_difference` checks first that both arguments are
+  `SNRDecision` objects and raises `TypeError` otherwise. Before, another
+  object failed with `AttributeError` on its first attribute access; no
+  result was ever returned for it.
+- `_fetch.py`: type annotations of `fetch_banks` only.
+- `models.py`: the wording of two messages (exact multiples of 1/128 dB;
+  invalid probability enclosure). The checks and exception classes are
+  unchanged.

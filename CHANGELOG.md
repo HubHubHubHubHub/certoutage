@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+API review before 1.0. No public name, parameter, default or field changes,
+and every numerical result is unchanged.
+
+- New `docs/STABILITY.md`: what the public API is (the names in
+  `certoutage.__all__`, imported from `certoutage`), the exception
+  hierarchy, the rule for `ValueError` and `TypeError`, versioning from
+  1.0.0 (including numerical results, banks and dependencies) and the
+  deprecation policy. The modules `certoutage.api` and `certoutage.models`
+  and the private `certoutage._fetch.MIRRORS` are declared internal.
+- New `CertoutageError`, exported: the base class of `IntegrityError`,
+  `BankNotAvailable` and `BankDownloadError`, which keep their built-in
+  bases (`RuntimeError`, `LookupError`).
+- `threshold_difference` given an object that is not an `SNRDecision` raises
+  `TypeError` (was `AttributeError`).
+- `fetch_banks` is fully type-annotated.
+- Two messages follow the message style: `grid: start, stop and step must
+  be exact multiples of 1/128 dB`, `Invalid probability enclosure: ...`.
+- `tests/unit/test_public_api.py` records the public API (names, signatures,
+  dataclass fields, option values, exception hierarchy) and the class of 65
+  refusals (G104–G107).
+
 ## 0.4.0 — 2026-11-29
 
 General interface, part II: every integer N in [8, 64]. Useful-gain and

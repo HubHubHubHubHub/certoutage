@@ -317,6 +317,8 @@ def compare_approximations(model: Model, user: int, target: Scalar, *,
 
 def threshold_difference(a: SNRDecision, b: SNRDecision) -> ThresholdDifference:
     """Difference of finite thresholds with the same target, user and physical model."""
+    if not isinstance(a, SNRDecision) or not isinstance(b, SNRDecision):
+        raise TypeError("a and b must be SNRDecision objects")
     if (a.status != "feasible" or b.status != "feasible" or
             any(x is None or not math.isfinite(x) for x in (a.lower_db, a.upper_db, b.lower_db, b.upper_db))):
         raise ValueError("A difference requires two finite, uncensored threshold enclosures")

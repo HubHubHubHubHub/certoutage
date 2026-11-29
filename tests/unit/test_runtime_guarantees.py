@@ -109,7 +109,7 @@ def test_queries_write_no_file(monkeypatch, tmp_path):
 def test_enclosures_are_valid_probability_intervals():
     contract = floor(Model(), 1).contract
     for lower, upper in [(0.5, 0.4), (-0.1, 0.2), (0.2, 1.1), (math.nan, 0.5), (0.1, math.inf)]:
-        with pytest.raises(ArithmeticError, match="invalid probability enclosure"):
+        with pytest.raises(ArithmeticError, match="Invalid probability enclosure"):
             Enclosure(lower, upper, contract)
 
 

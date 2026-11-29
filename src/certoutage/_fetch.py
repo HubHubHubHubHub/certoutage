@@ -281,7 +281,9 @@ def _check_ready(sizes: list[int], conflicts: list[str]) -> None:
                                "; ".join(missing) + reason)
 
 
-def fetch_banks(*sizes, url=None, directory=None, timeout=60.0) -> tuple[PreparedBank, ...]:
+def fetch_banks(*sizes: int | Model, url: str | None = None,
+                directory: str | os.PathLike[str] | None = None,
+                timeout: float = 60.0) -> tuple[PreparedBank, ...]:
     """Install pinned banks explicitly, from HTTPS/loopback HTTP or a local deposit.
 
     Sizes are exact integers in [8, 64] or Model instances. Existing valid

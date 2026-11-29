@@ -26,8 +26,14 @@ operating system and the shortest code that shows it.
 2. Then open a pull request against `main`. Keep it focused on one change,
    and say in its description what changes for a user.
 3. Add a line under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md).
-4. Code, comments, messages and documentation are in English.
-5. Contributions are accepted under the license of the file they change:
+4. Code, comments, messages and documentation are in English. A message
+   about one argument starts with its name (`target must lie in ...`);
+   other messages start with a capital letter.
+5. A change to the public API follows [docs/STABILITY.md](docs/STABILITY.md)
+   (what is public, exceptions, versions, deprecation).
+   `tests/unit/test_public_api.py` records the API; update it, STABILITY.md
+   and the changelog in the same change.
+6. Contributions are accepted under the license of the file they change:
    BSD-3-Clause for new code ([LICENSE](LICENSE)); see
    [LICENSES.md](LICENSES.md) for extracted code and data.
 

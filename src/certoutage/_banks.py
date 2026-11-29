@@ -57,11 +57,19 @@ _ACCEPTED_CODE = {
 }
 
 
-class IntegrityError(RuntimeError):
+class CertoutageError(Exception):
+    """Base class of the exceptions defined by certoutage.
+
+    Invalid arguments raise the built-in ValueError or TypeError instead
+    (docs/STABILITY.md, "Exceptions").
+    """
+
+
+class IntegrityError(CertoutageError, RuntimeError):
     """A bank, its manifest or its descriptor failed verification."""
 
 
-class BankNotAvailable(LookupError):
+class BankNotAvailable(CertoutageError, LookupError):
     """A generated bank or its committing descriptor is absent."""
 
 
