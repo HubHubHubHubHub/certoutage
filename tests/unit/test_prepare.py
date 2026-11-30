@@ -486,6 +486,26 @@ def test_malformed_thermal_identity_is_an_integrity_error(fast_generators):
         _banks.arrays(name)
 
 
+@pytest.mark.parametrize("name", [
+    "SIG_08.npz", "m1_N008.npz", "C_N08.npz", "SIG_C_016.npz", "SIG_m2_N08.npz",
+])
+def test_logical_names_with_a_leading_zero_are_unknown_names(name):
+    # A name the pattern accepts but no scope lists: ValueError, never StopIteration.
+    with pytest.raises(ValueError) as error:
+        prep._spec(name)
+    assert str(error.value) == f"Bank not provided: {name}"
+
+
+@pytest.mark.remote_banks
+def test_descriptor_with_a_leading_zero_name_is_an_integrity_error(fast_generators):
+    row = co.prepare(co.Model(N=21, m=2))[-1]
+    meta = prep._metadata(row.logical)
+    parameters = dict(meta["parameters"], logical="SIG_m2_N021.npz")
+    name = _banks._store_generated(meta["family"], parameters, meta["generator"], _banks.arrays(row.logical))
+    with pytest.raises(co.IntegrityError, match="structure"):
+        _banks.arrays(name)
+
+
 @pytest.mark.parametrize("value", [["exact"], {"exact": 1}, None, 1])
 def test_unhashable_or_nonstring_options_are_explicit_errors(value):
     # Audit of 29/11/2026, m2: the explicit ValueError, never a TypeError.

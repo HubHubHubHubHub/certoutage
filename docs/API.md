@@ -284,7 +284,9 @@ mirror; an integrity error stops at once. A location is a
 `{file}` template or a base with `/` and the filename appended. HTTPS is
 required, except HTTP to `127.0.0.1`, `::1` or `localhost`. Up to five redirects
 are allowed, and every destination is checked. TLS uses the default verified
-context and no proxies. Certificate failures explain `SSL_CERT_FILE`, a CA
+context and no proxies: `HTTPS_PROXY` and the other proxy variables are
+ignored. Behind a proxy that is the only way out, download the files by
+other means and pass `directory=`. Certificate failures explain `SSL_CERT_FILE`, a CA
 bundle from `certifi`, and manual download followed by `directory=`. On
 macOS, a python.org Python has no trusted roots until its
 `Install Certificates.command` has been run.
@@ -303,7 +305,8 @@ scheme (in `url=`, `CERTOUTAGE_BANKS_URL` or a mirror) or a directory that
 does not exist raises `BankDownloadError`. A nonempty `CERTOUTAGE_OFFLINE`
 other than `0` refuses every retrieval without `directory=` before any socket
 is opened. The timeout is a finite positive number of seconds, applied to
-network operations. With all target banks already verified, no transfer is
+each network operation (connecting, and each read), not to a whole transfer:
+a slow but steady download is not interrupted. With all target banks already verified, no transfer is
 made (offline mode still requires `directory=`).
 
 Each archive, bank and descriptor is checked against byte counts and SHA-256

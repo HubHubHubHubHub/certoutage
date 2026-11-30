@@ -655,3 +655,16 @@ binding and input normalization only, no numerical path changes.
   `numbers.Real` that is not a boolean, converted by `float`.
 - `_runtime.py`: the one positional construction of `Numerics` passes
   keywords.
+
+Third part, a refusal of the wrong class:
+
+- `_prepare.py`: `_spec` resolves a logical bank name through the generation
+  scope of its size. A name the pattern accepts but no scope lists (a size
+  written with a leading zero, `SIG_08.npz`) escaped as `StopIteration`. It
+  now raises the `ValueError("Bank not provided: ...")` of every other unknown
+  name. Through a generated bank whose descriptor carries such a name, this
+  reached `_banks.arrays`, which let the `StopIteration` through instead of
+  raising `IntegrityError`; it now raises `IntegrityError`, like every other
+  inconsistent descriptor. Names listed by a scope resolve as before.
+  `_prepare.py` is not one of the digest-pinned generator sources
+  (`_SOURCE_FILES`), so no generated bank changes identity.

@@ -67,6 +67,21 @@ or any marked test tries to skip; `CERTOUTAGE_SLOW_TESTS=1` enables the
 marked forced-generation control. The separate local-deposit and published
 mirror opt-in controls retain their own switches below.
 
+Every environment variable the package, the test suite or the fetch script
+reads, in one place. None is needed for an ordinary `pytest` run.
+
+| Variable | Read by | Effect |
+|---|---|---|
+| `CERTOUTAGE_CACHE_DIR` | package | Directory of the bank store (fetched and generated banks); the tests redirect it to a temporary directory. |
+| `CERTOUTAGE_OFFLINE` | package, tests | Any non-empty value other than `0` forbids downloads (`fetch_banks(..., directory=...)` still works); the test guard then also refuses non-loopback sockets. |
+| `CERTOUTAGE_BANKS_URL` | package | One location (HTTPS URL or `{file}` template) that `fetch_banks` uses instead of the registered mirrors when no `url=` is given. |
+| `CERTOUTAGE_TEST_BANKS` | tests | Directory holding the five large banks; verified, then copied into each test cache. No download. |
+| `CERTOUTAGE_REQUIRE_BANKS` | tests | `1`: fail if a large bank is missing or a `remote_banks` test would skip. |
+| `CERTOUTAGE_SLOW_TESTS` | tests | `1`: run the forced real-generation control in `test_prepare.py`. |
+| `CERTOUTAGE_BANKSET_DIR` | tests | Path to a local copy of the published bank deposit; enables the real-deposit control in `test_fetch.py`. |
+| `CERTOUTAGE_REAL_MIRRORS` | tests | `1`: enables the control of the published mirrors (network). |
+| `CERTOUTAGE_BANKS_DIRECTORY` | `tools/fetch_test_banks.py` | Install the five banks from this local deposit instead of downloading them. |
+
 Use `remote_banks` only for cases that actually need one of the five files,
 including dependencies of reference fixtures. Mark individual parameter
 cases when only those cases need banks. The marker's `copy=False` option

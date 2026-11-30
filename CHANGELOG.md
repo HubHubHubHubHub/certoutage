@@ -61,6 +61,17 @@ freeze them.
   `numerics must be a Numerics`; `scale must be positive` / `places must be
   an integer between 0 and 30`; `grid: start, stop and step must be exact
   multiples of 1/128 dB`; `Invalid probability enclosure: ...`.
+- A generated bank whose descriptor names a size with a leading zero
+  (`SIG_m2_N021.npz`) raises `IntegrityError`, like any other inconsistent
+  descriptor (was `StopIteration`).
+
+### Documentation
+
+- `CONTRIBUTING.md` lists every environment variable read by the package,
+  the tests and the fetch script.
+- `docs/API.md`: `fetch_banks` ignores proxy variables (remedy:
+  `directory=`), and its timeout applies to each network operation, not to
+  a whole transfer.
 
 ### Tests
 
@@ -68,6 +79,8 @@ freeze them.
   and annotations, dataclass fields and options, type aliases, option
   values, keys of `Contract.parameters`, exception hierarchy), the class of
   87 refusals, the canonical `lam` and the NumPy integers (G104–G111).
+- Logical bank names with a leading zero are unknown names, directly and
+  through a generated-bank descriptor.
 
 ## 0.4.0 — 2026-11-29
 
