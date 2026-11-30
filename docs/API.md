@@ -1,17 +1,24 @@
 # Public API
 
+The public API is the set of names in `certoutage.__all__`, imported from
+`certoutage`; [STABILITY.md](STABILITY.md) lists them, with the exception
+hierarchy and the rules on versions and deprecation.
+
 Every public entry point is type-annotated. The objects are immutable
 dataclasses; `dataclasses.asdict` gives a JSON export (replace ±∞ by a text
 representation for strict JSON when a threshold is censored).
 
 ## Model and calculation
 
-`Model(N=24, lam="0.1", eta=4, convention="C-TX", m=1, R0=1,
-d1="80/3", d2=160, g=1)` validates the
+`Model(*, N=24, lam="0.1", eta=4, convention="C-TX", m=1, R0=1,
+d1="80/3", d2=160, g=1)`, built with keyword arguments only, validates the
 scope documented in the README (Scope). Real parameters are read through
 their decimal representation: use strings to state an intended decimal
-number exactly. Booleans, NaN, infinities (except d1/d2 as below) and
-uncovered cases are rejected.
+number exactly. Exact integers (`N`, `m`, `user`, the sizes of
+`fetch_banks`, `precision_bits`, `ppp_dft_power`, `places`) are `int` or
+NumPy integers, stored as `int`; floats, even integral ones, are rejected.
+Booleans (NumPy booleans included), NaN, infinities (except d1/d2 as
+below) and uncovered cases are rejected.
 The parameter `m` describes the two elementary powers, not a Gamma
 approximation of the total gain.
 
@@ -21,7 +28,10 @@ written exactly as `"inf"` or `math.inf`. g is zero or in [10⁻¹², 10¹²].
 These three fields accept `int`, `Fraction`, `Decimal`, decimal or `"p/q"`
 strings, and floats read by their shortest decimal representation. They are
 stored as reduced rational strings (`"26.5"` becomes `"53/2"`), or `"inf"`.
-R0 stays 1 and `lam` remains λ′R0². `eta` accepts exact decimal strings,
+R0 stays 1 and `lam` remains λ′R0², stored as a canonical decimal string
+(`"0.10"` and `0.1` give `"0.1"`, `10.0` and `"1e1"` give `"10"`, any zero
+gives `"0"`; very small values keep the scientific form, `"1E-7"`), so that
+models differing only in the spelling of `lam` are equal. `eta` accepts exact decimal strings,
 `int`, `Decimal`, and floats read by their shortest decimal spelling, in
 [2.1, 8]. Rational strings such as `"7/2"` are rejected. Values exactly 3
 or 4 are stored as those integers (`3.0`, `"3.00"` and `Decimal("3")`
@@ -38,7 +48,7 @@ information. At eta=3,4 the
 explicit paths, banks and contract notes are unchanged.
 
 Before exact conversion to a fraction, nonzero decimal inputs must have
-adjusted exponent in [-4000, 4000]. This applies to link inputs, eta,
+adjusted exponent in [-4000, 4000]. This applies to link inputs, eta, lam,
 `SNRGrid` and `Enclosure.format(scale=...)`. Zero spellings such as
 `"0e-1000000000"` pass where zero is admissible. Rational `"p/q"` strings
 retain their separate parsing path and Python's integer digit limit.
@@ -62,8 +72,8 @@ Below its range the lower bound is 0; above it the upper bound is 1.
 No new signal bank is generated. The narrower m=2,3 bank range may give
 wide intervals and `inconclusive` decisions after rescaling.
 
-`Numerics(precision_bits=160, ppp_dft_power=18, bank_policy="auto")` controls
-the calculations of a query. `bank_policy="fresh"` regenerates the PPP or
+`Numerics(*, precision_bits=160, ppp_dft_power=18, bank_policy="auto")`, built
+with keyword arguments only, controls the calculations of a query. `bank_policy="fresh"` regenerates the PPP or
 Gamma distribution; the signal bank is still the provided or prepared one. From 160 to
 1024 bits and M from 2^12 to 2^20 are accepted. An insufficient grid widens
 the intervals. Larger choices use more memory and time.
@@ -79,7 +89,11 @@ and largest-interferer bound are analytically [0,0] for finite d.
 The `gain` options are `exact`, `eq3` and `chernoff`; `interference` is
 `PPP`, `Gamma`, `mean` or `none`. The public name `eq3` avoids saying
 "gauss" without naming the comparator. The historical internal identifiers
-`gauss` and `GAMMA` do not appear as public method names.
+`gauss` and `GAMMA` do not appear as public method names. The annotations
+use the exported type aliases `Gain`, `Interference`, `Status` (literal
+types of these values) and `Scalar` (`str | int | float | Decimal`); note
+that `Contract.parameters` records `interference="J_max"` for
+`largest_interferer_bound`, a value outside `Interference`.
 
 `Enclosure.as_dict()` returns the raw floats. `format(scale="1e-5",
 places=4)` divides the interval by the scale and rounds **outward**: it
@@ -90,7 +104,7 @@ the first two rows with four, as in the manuscript.
 
 ## Dimensioning
 
-`required_snr(model, user, target, grid=SNRGrid(), *, gain="exact",
+`required_snr(model, user, target, *, grid=SNRGrid(), gain="exact",
 interference="PPP", numerics=Numerics())` accepts 0 < target < 1.
 `SNRGrid(start=-40, stop=96, step="0.0625")` is explicit; all its parameters
 are multiples of 1/128 dB, and stop-start is a multiple of the step.
@@ -128,7 +142,9 @@ are compared exactly (`"0.25"` equals `"1/4"`); equivalent decimal spellings
 of the other fields are accepted. The gain comparator and the
 interference model may differ, so that approximations can be compared.
 A missing target or comparison parameter, for instance in a decision built
-by hand, is rejected with `ValueError`. The function subtracts directly:
+by hand, is rejected with `ValueError`, as is a hand-built decision whose
+fields cannot be read or whose bracket is inverted; an argument that is not
+an `SNRDecision` raises `TypeError`. The function subtracts directly:
 `[a.lower - b.upper, a.upper - b.lower]`. For the total error, compare
 Eq. (3) + mean with exact + PPP directly; do not add two intervals that
 contain a shared threshold.
@@ -167,6 +183,11 @@ computation takes place.
 
 ## Integrity and concurrency
 
+`IntegrityError`, `BankNotAvailable`, `BankDownloadError` and
+`CertificationError` derive from `CertoutageError`, and keep their built-in
+bases (`RuntimeError`, `LookupError`, `ArithmeticError`). A failed internal
+check reaches the caller of a query or of `prepare` as `CertificationError`,
+with the original `ArithmeticError` as its cause; no result is returned.
 A SHA-256 mismatch raises `IntegrityError` before `numpy.load`.
 `allow_pickle=False` is enforced. `clear_cache()` frees the calculation
 objects and forces verification on the next reads. Changing a bank on disk
@@ -247,8 +268,9 @@ bank and the large direct-route banks required by that N are fetched only
 when absent from the package and the verified local store.
 
 Locations are selected in this order: explicit `url=`, nonempty
-`CERTOUTAGE_BANKS_URL`, then the package's ordered mirrors,
-`certoutage._fetch.MIRRORS`:
+`CERTOUTAGE_BANKS_URL`, then the package's ordered mirrors (listed here for
+information; the private `certoutage._fetch.MIRRORS` that holds them is not
+part of the API):
 
 1. the Zenodo data record 24630633, DOI
    [10.5281/zenodo.24630633](https://doi.org/10.5281/zenodo.24630633)
@@ -262,7 +284,9 @@ mirror; an integrity error stops at once. A location is a
 `{file}` template or a base with `/` and the filename appended. HTTPS is
 required, except HTTP to `127.0.0.1`, `::1` or `localhost`. Up to five redirects
 are allowed, and every destination is checked. TLS uses the default verified
-context and no proxies. Certificate failures explain `SSL_CERT_FILE`, a CA
+context and no proxies: `HTTPS_PROXY` and the other proxy variables are
+ignored. Behind a proxy that is the only way out, download the files by
+other means and pass `directory=`. Certificate failures explain `SSL_CERT_FILE`, a CA
 bundle from `certifi`, and manual download followed by `directory=`. On
 macOS, a python.org Python has no trusted roots until its
 `Install Certificates.command` has been run.
@@ -274,10 +298,15 @@ from certoutage import fetch_banks
 banks = fetch_banks(8, 21, 63, directory="/path/to/deposit")
 ```
 
-`url` and `directory` are mutually exclusive. A nonempty `CERTOUTAGE_OFFLINE`
+`url` and `directory` are mutually exclusive. Both are checked before
+anything is read, even when every bank is already installed: a URL that is
+not a string or a directory that is not a path raises `ValueError`; a refused
+scheme (in `url=`, `CERTOUTAGE_BANKS_URL` or a mirror) or a directory that
+does not exist raises `BankDownloadError`. A nonempty `CERTOUTAGE_OFFLINE`
 other than `0` refuses every retrieval without `directory=` before any socket
 is opened. The timeout is a finite positive number of seconds, applied to
-network operations. With all target banks already verified, no transfer is
+each network operation (connecting, and each read), not to a whole transfer:
+a slow but steady download is not interrupted. With all target banks already verified, no transfer is
 made (offline mode still requires `directory=`).
 
 Each archive, bank and descriptor is checked against byte counts and SHA-256

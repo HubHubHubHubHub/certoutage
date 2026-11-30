@@ -1,5 +1,87 @@
 # Changelog
 
+## Unreleased
+
+API review before 1.0. Every numerical result is unchanged. Three changes
+can break existing code; they are made now so that the 1.0 API does not
+freeze them.
+
+### Changed (incompatible)
+
+- `Model` and `Numerics` accept keyword arguments only: write
+  `Model(N=24, lam="0.1")`, `Numerics(precision_bits=192)`. Their field order
+  is no longer part of the API, and positional pattern matching
+  (`case Model(24, ...)`) is no longer available; `case Model(N=24)` is.
+  `SNRGrid(start, stop, step)` is unchanged.
+- `required_snr`: `grid` is keyword-only, as in `compare_approximations`.
+  `ThresholdDifference.format`: `places` is keyword-only, as in
+  `Enclosure.format`. Write `grid=...`, `places=...`.
+- `Model.lam` is stored in canonical form: `"0.10"`, `0.1` and `"1e-1"` give
+  `"0.1"`; `10.0` and `"1e1"` give `"10"`; any zero gives `"0"`. Models that
+  differ only in the spelling of `lam` are now equal, with the same hash and
+  the same `Contract.parameters`. A nonzero `lam` below 1e-4000 is refused.
+
+### Added
+
+- `docs/STABILITY.md`: what the public API is (the names in
+  `certoutage.__all__`, imported from `certoutage`; result objects are read,
+  not built by hand), which result fields are machine-readable and which are
+  text, the exception hierarchy, the rule for `ValueError` and `TypeError`,
+  versioning from 1.0.0 (including numerical results, banks and
+  dependencies) and the deprecation policy. The modules `certoutage.api` and
+  `certoutage.models` and the private `certoutage._fetch.MIRRORS` are
+  declared internal.
+- New exceptions, exported: `CertoutageError`, the base class of every
+  exception defined by the package; `CertificationError(CertoutageError,
+  ArithmeticError)`, raised by the queries and `prepare` when an internal
+  certification check fails (was a plain `ArithmeticError`, which it still
+  is). `IntegrityError`, `BankNotAvailable` and `BankDownloadError` keep their
+  built-in bases (`RuntimeError`, `LookupError`).
+- The type aliases `Gain`, `Interference`, `Status` and `Scalar` are
+  exported, for annotating code that calls certoutage.
+- NumPy integers are accepted wherever an exact integer is required (`N`,
+  `m`, `user`, the sizes of `fetch_banks`, `precision_bits`,
+  `ppp_dft_power`, `places`, integer link coefficients) and stored as `int`;
+  `fetch_banks(timeout=...)` accepts any real number. Booleans, NumPy
+  booleans included, stay refused.
+
+### Fixed
+
+- `threshold_difference` given an object that is not an `SNRDecision` raises
+  `TypeError` (was `AttributeError`); a hand-built decision that cannot be
+  read, or whose bracket is inverted, raises `ValueError`.
+- `fetch_banks` checks `url` and `directory` before anything is read, even
+  when every bank is installed (was: only when a transfer was needed): wrong
+  types raise `ValueError`, a refused scheme or a missing directory
+  `BankDownloadError`, whose message no longer repeats "Cannot fetch".
+- `Model(convention=...)` requires a string (a one-element NumPy array was
+  accepted).
+- `fetch_banks` and `Model.from_link(**fields)` are fully type-annotated.
+- Messages name the argument at fault: `model must be a Model` /
+  `numerics must be a Numerics`; `scale must be positive` / `places must be
+  an integer between 0 and 30`; `grid: start, stop and step must be exact
+  multiples of 1/128 dB`; `Invalid probability enclosure: ...`.
+- A generated bank whose descriptor names a size with a leading zero
+  (`SIG_m2_N021.npz`) raises `IntegrityError`, like any other inconsistent
+  descriptor (was `StopIteration`).
+
+### Documentation
+
+- `CONTRIBUTING.md` lists every environment variable read by the package,
+  the tests and the fetch script.
+- `docs/API.md`: `fetch_banks` ignores proxy variables (remedy:
+  `directory=`), and its timeout applies to each network operation, not to
+  a whole transfer.
+
+### Tests
+
+- `tests/unit/test_public_api.py` records the public API (names, signatures
+  and annotations, dataclass fields and options, type aliases, option
+  values, keys of `Contract.parameters`, exception hierarchy), the class of
+  87 refusals, the canonical `lam` and the NumPy integers (G104–G111).
+- Logical bank names with a leading zero are unknown names, directly and
+  through a generated-bank descriptor.
+
 ## 0.4.0 — 2026-11-29
 
 General interface, part II: every integer N in [8, 64]. Useful-gain and

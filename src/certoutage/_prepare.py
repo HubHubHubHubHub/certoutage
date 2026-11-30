@@ -69,7 +69,12 @@ def _spec(logical: str) -> tuple[dict, int, int]:
     a, b, c, d, e, f, g = match.groups()
     N, m = int(b or c or e or f or g), int(a or d or 1)
     scope = generation_scope("chernoff" if f or g else "exact", m, N)
-    return next(bank for bank in scope["banks"] if bank["name"] == logical), N, m
+    # A name the pattern accepts but the scope does not list (leading zero:
+    # "SIG_08.npz") is an unknown name, never a StopIteration.
+    bank = next((bank for bank in scope["banks"] if bank["name"] == logical), None)
+    if bank is None:
+        raise ValueError(f"Bank not provided: {logical}")
+    return bank, N, m
 
 
 def _identity(logical: str, *, thermal_ratio: Fraction = Fraction(10)) -> tuple[str, dict, dict]:
@@ -201,6 +206,7 @@ def _require_ready(model: Model, gain: Gain, interference: str = "PPP", *, large
             "local machines may take 1.3--1.7 times longer.")
 
 
+@_banks._certifying
 def prepare(model: Model, *, gain: Gain = "exact", dry_run: bool = False,
             fetch: bool = False) -> tuple[PreparedBank, ...]:
     """Explicitly prepare missing useful-gain banks at 160 bits.

@@ -577,3 +577,94 @@ ones) raise the explicit `ValueError` instead of a `TypeError`.
 Not changed, now documented in `API.md`: since 0.4.0 the bank-readiness check
 precedes every query of a model at a size N without a direct route, so even
 the analytic answers (zero C-INR floor, d = inf) wait for the bank there.
+
+## API review before 1.0 (29 November 2026, unreleased)
+
+No calculation, bank, contract or decision changes: every number and every
+contract a query returns is the same. What changes is the class or the
+wording of some refusals, and three refusals that come earlier. Before and
+after outputs of every test were compared in both test configurations
+(`float.hex`).
+
+- `_banks.py`: new `CertoutageError(Exception)`; `IntegrityError` and
+  `BankNotAvailable` now also derive from it. Their built-in bases and the
+  conditions under which they are raised are unchanged, so every existing
+  handler still catches them. New `CertificationError(CertoutageError,
+  ArithmeticError)` and the private decorator `_certifying`: an
+  `ArithmeticError` that escapes a decorated public function is raised
+  again as `CertificationError`, same message, with the original as
+  `__cause__`. Exceptions of the package (`CertoutageError`) pass through
+  unchanged. No result is returned in either case, as before.
+- `api.py`: `outage_enclosure`, `floor`, `required_snr`,
+  `largest_interferer_bound` and `compare_approximations` are decorated;
+  the two edge checks of `required_snr` raise `CertificationError`
+  directly. `_validate` names which of `model` and `numerics` is wrong.
+  `threshold_difference` checks first that both arguments are `SNRDecision`
+  objects and raises `TypeError` otherwise; before, an object without the
+  attributes failed with `AttributeError`, and an object with compatible
+  attributes received a difference. For a hand-built decision whose fields
+  cannot be read (`ArithmeticError`, `TypeError` or `AttributeError` while
+  reading) it now raises `ValueError`, and it refuses an inverted bracket
+  (`lower_db > upper_db`), which it used to subtract. Decisions returned by
+  the package always have readable fields and ordered brackets, so their
+  differences are unchanged.
+- `_prepare.py`: `prepare` is decorated (same boundary).
+- `models.py`: `Enclosure` raises `CertificationError` for an invalid
+  probability interval (was `ArithmeticError`, its base). `Model` refuses a
+  non-string `convention` with `ValueError`; before, a one-element NumPy
+  array compared equal to an accepted string and was stored as an array.
+  `Enclosure.format` reports the scale and the number of places separately.
+  `from_link` annotates `**fields`. Wording of two other messages (exact
+  multiples of 1/128 dB; invalid probability enclosure).
+- `_fetch.py`: type annotations of `fetch_banks`. It validates `url` (a
+  string) and `directory` (a path) with `ValueError`, checks the scheme of
+  every location and the existence of the directory with
+  `BankDownloadError`, all before reading the bank set or the store; before,
+  these were checked only when a transfer was attempted, so an invalid
+  location was silently accepted when everything was installed. A refused
+  location is no longer wrapped in a second "Cannot fetch" message; a
+  refused redirect target, which names only the target, is still wrapped,
+  so the message names the location asked for and keeps its cause.
+
+Second part, after an arbitration of the remaining API choices: argument
+binding and input normalization only, no numerical path changes.
+
+- `models.py`: `Model` and `Numerics` are `kw_only` dataclasses;
+  `__post_init__`, equality, hashing, `replace` and pickling are unchanged.
+  `ThresholdDifference.format` takes `places` by keyword only. New private
+  `_integer`: a `numbers.Integral` that is not a boolean (`bool` or
+  `numpy.bool_`) is converted by `operator.index`, an exact conversion, and
+  stored as `int` in `N`, `m`, `precision_bits`, `ppp_dft_power`; `places`
+  and the integer link inputs read through `_fraction` use it too, and
+  `decimal` refuses `numpy.bool_` explicitly (it failed before by accident,
+  on `Decimal("True")`). Every value accepted before is stored as before.
+  New private `_plain`: `lam` is stored as a unique spelling of its exact
+  decimal value, built from `Decimal.as_tuple` and `str`, which read no
+  decimal context (`Decimal.normalize` would round to the context
+  precision). `lam` is read only through `arb(model.lam)`,
+  `Decimal(model.lam)` and `float(...)`, which give identical values for two
+  spellings of one decimal (checked at 160 bits, and end to end in
+  `float.hex` for PPP, Gamma, mean, generated PPP and the largest-interferer
+  bound); the archived banks and certificates are chosen by exact `Decimal`
+  equality, so their choice is unchanged. `lam` now goes through `_bounded`
+  after the range check: a nonzero value below 1e-4000 is refused.
+- `api.py`: `grid` is keyword-only in `required_snr`, and the internal call
+  of `compare_approximations` passes it by keyword; `_validate` returns
+  `user` as an `int` (through `_integer`), and the four callers use it.
+- `_fetch.py`: sizes go through `_integer`; `timeout` accepts any
+  `numbers.Real` that is not a boolean, converted by `float`.
+- `_runtime.py`: the one positional construction of `Numerics` passes
+  keywords.
+
+Third part, a refusal of the wrong class:
+
+- `_prepare.py`: `_spec` resolves a logical bank name through the generation
+  scope of its size. A name the pattern accepts but no scope lists (a size
+  written with a leading zero, `SIG_08.npz`) escaped as `StopIteration`. It
+  now raises the `ValueError("Bank not provided: ...")` of every other unknown
+  name. Through a generated bank whose descriptor carries such a name, this
+  reached `_banks.arrays`, which let the `StopIteration` through instead of
+  raising `IntegrityError`; it now raises `IntegrityError`, like every other
+  inconsistent descriptor. Names listed by a scope resolve as before.
+  `_prepare.py` is not one of the digest-pinned generator sources
+  (`_SOURCE_FILES`), so no generated bank changes identity.

@@ -26,8 +26,14 @@ operating system and the shortest code that shows it.
 2. Then open a pull request against `main`. Keep it focused on one change,
    and say in its description what changes for a user.
 3. Add a line under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md).
-4. Code, comments, messages and documentation are in English.
-5. Contributions are accepted under the license of the file they change:
+4. Code, comments, messages and documentation are in English. A message
+   about one argument starts with its name (`target must lie in ...`);
+   other messages start with a capital letter.
+5. A change to the public API follows [docs/STABILITY.md](docs/STABILITY.md)
+   (what is public, exceptions, versions, deprecation).
+   `tests/unit/test_public_api.py` records the API; update it, STABILITY.md
+   and the changelog in the same change.
+6. Contributions are accepted under the license of the file they change:
    BSD-3-Clause for new code ([LICENSE](LICENSE)); see
    [LICENSES.md](LICENSES.md) for extracted code and data.
 
@@ -60,6 +66,21 @@ source is an error. `CERTOUTAGE_REQUIRE_BANKS=1` fails if a bank is missing
 or any marked test tries to skip; `CERTOUTAGE_SLOW_TESTS=1` enables the
 marked forced-generation control. The separate local-deposit and published
 mirror opt-in controls retain their own switches below.
+
+Every environment variable the package, the test suite or the fetch script
+reads, in one place. None is needed for an ordinary `pytest` run.
+
+| Variable | Read by | Effect |
+|---|---|---|
+| `CERTOUTAGE_CACHE_DIR` | package | Directory of the bank store (fetched and generated banks); the tests redirect it to a temporary directory. |
+| `CERTOUTAGE_OFFLINE` | package, tests | Any non-empty value other than `0` forbids downloads (`fetch_banks(..., directory=...)` still works); the test guard then also refuses non-loopback sockets. |
+| `CERTOUTAGE_BANKS_URL` | package | One location (HTTPS URL or `{file}` template) that `fetch_banks` uses instead of the registered mirrors when no `url=` is given. |
+| `CERTOUTAGE_TEST_BANKS` | tests | Directory holding the five large banks; verified, then copied into each test cache. No download. |
+| `CERTOUTAGE_REQUIRE_BANKS` | tests | `1`: fail if a large bank is missing or a `remote_banks` test would skip. |
+| `CERTOUTAGE_SLOW_TESTS` | tests | `1`: run the forced real-generation control in `test_prepare.py`. |
+| `CERTOUTAGE_BANKSET_DIR` | tests | Path to a local copy of the published bank deposit; enables the real-deposit control in `test_fetch.py`. |
+| `CERTOUTAGE_REAL_MIRRORS` | tests | `1`: enables the control of the published mirrors (network). |
+| `CERTOUTAGE_BANKS_DIRECTORY` | `tools/fetch_test_banks.py` | Install the five banks from this local deposit instead of downloading them. |
 
 Use `remote_banks` only for cases that actually need one of the five files,
 including dependencies of reference fixtures. Mark individual parameter

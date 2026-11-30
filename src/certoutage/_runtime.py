@@ -173,7 +173,7 @@ def _environment(lam: str, eta: int | str, kind: str, bits: int, power: int,
     # their validated defaults and play no part.
     if ctx.prec != bits:
         raise ArithmeticError("The PPP environment must be built at the precision of its cache key")
-    return Environment(Model(lam=lam, eta=eta), kind, Numerics(bits, power, policy))
+    return Environment(Model(lam=lam, eta=eta), kind, Numerics(precision_bits=bits, ppp_dft_power=power, bank_policy=policy))
 
 
 class Thermal(OriginalThermal):

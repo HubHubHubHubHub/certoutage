@@ -40,7 +40,7 @@ def test_grid_and_numerics_validation():
 
 
 def test_censored_left_is_feasible_without_invented_lower():
-    result = required_snr(Model(convention="C-INR"), 1, "0.99", SNRGrid(10, 11))
+    result = required_snr(Model(convention="C-INR"), 1, "0.99", grid=SNRGrid(10, 11))
     assert result.status == "feasible" and result.lower_db == -math.inf
     assert result.upper_db == 10 and "censored" in result.reason
     with pytest.raises(ValueError):
@@ -48,7 +48,7 @@ def test_censored_left_is_feasible_without_invented_lower():
 
 
 def test_finite_grid_never_excludes_every_snr():
-    result = required_snr(Model(convention="C-INR"), 1, "1e-5", SNRGrid(-40, -39))
+    result = required_snr(Model(convention="C-INR"), 1, "1e-5", grid=SNRGrid(-40, -39))
     assert result.status == "inconclusive" and result.reason == "search grid exhausted"
 
 

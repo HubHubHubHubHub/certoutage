@@ -5,9 +5,14 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 import math
-from typing import Literal
+import numbers
+import operator
+from typing import Any, Literal
 
 import flint
+import numpy as np
+
+from ._banks import CertificationError
 
 Scalar = str | int | float | Decimal
 Gain = Literal["exact", "eq3", "chernoff"]
@@ -17,8 +22,33 @@ SIZES = (8, 12, 16, 20, 24, 32, 48, 64)
 N_RANGE = (8, 64)
 
 
+def _integer(value: object) -> int | None:
+    """An exact integer (int, or another numbers.Integral such as numpy.int64) as an int; None otherwise.
+
+    Booleans, Python's or NumPy's, are never integers here.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral):
+        return None
+    return operator.index(value)
+
+
+def _plain(dec: Decimal) -> str:
+    """Unique spelling of a finite decimal; no operation here reads the decimal context."""
+    if dec.is_zero():
+        return "0"
+    sign, digits, exponent = dec.as_tuple()
+    digits = list(digits)
+    while digits[-1] == 0:
+        digits.pop()
+        exponent += 1
+    if exponent > 0:                 # lam <= 10: only 10 itself comes here
+        digits += [0] * exponent
+        exponent = 0
+    return str(Decimal((sign, tuple(digits), exponent)))
+
+
 def decimal(value: Scalar, name: str) -> Decimal:
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name}: a finite real number is required, not a boolean")
     try:
         result = Decimal(str(value))
@@ -40,8 +70,11 @@ def _bounded(dec: Decimal, name: str) -> Decimal:
 
 def _fraction(value: Scalar | Fraction, name: str) -> Fraction:
     """Read exact rationals; floats denote their shortest decimal spelling."""
-    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal, Fraction)):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (str, numbers.Integral, float, Decimal,
+                                                                     Fraction)):
         raise ValueError(f"{name}: a finite real number is required, not {value!r}")
+    if isinstance(value, numbers.Integral):
+        value = operator.index(value)
     try:
         if isinstance(value, (float, Decimal)) or (isinstance(value, str) and "/" not in value):
             return Fraction(_bounded(decimal(value, name), name))
@@ -61,10 +94,12 @@ def _coefficient(value: Scalar | Fraction, name: str, *, gain: bool = False) -> 
     raise ValueError(f"{name} must lie in {domain}")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Model:
     """Thermal RIS model, with the Letter's link coefficients as defaults.
 
+    Built with keyword arguments only. Exact integers are int or NumPy
+    integers, stored as int; booleans are refused.
     N is the number of RIS elements PER user. user selects d1 or d2.
     m=1: Rayleigh; m=2 or 3: Nakagami with unit mean power.
     lam is the normalized intensity lambda' * R0**2; R0 stays fixed at 1.
@@ -74,6 +109,8 @@ class Model:
     fixed. from_link computes d1 and d2 from powers, thresholds and gains.
     eta is an exact decimal in [2.1, 8], stored as int 3 or 4 at those
     values and otherwise as a decimal string without trailing zeros.
+    lam is stored as a canonical decimal string ("0.10" and 0.1 give "0.1",
+    10.0 gives "10", any zero gives "0"); its adjusted exponent is bounded.
     """
 
     N: int = 24
@@ -87,11 +124,15 @@ class Model:
     g: Scalar | Fraction = 1
 
     def __post_init__(self) -> None:
-        if type(self.N) is not int or not N_RANGE[0] <= self.N <= N_RANGE[1]:
-            raise ValueError(f"N must be an exact integer in [8, 64], without booleans; "
+        N = _integer(self.N)
+        if N is None or not N_RANGE[0] <= N <= N_RANGE[1]:
+            raise ValueError(f"N must be an exact integer in [8, 64], not a float or a boolean; "
                              f"sizes outside {SIZES} require certoutage.prepare(model)")
-        if type(self.m) is not int or self.m not in (1, 2, 3):
+        object.__setattr__(self, "N", N)
+        m = _integer(self.m)
+        if m is None or m not in (1, 2, 3):
             raise ValueError("m must be 1 (Rayleigh), 2 or 3 (covered Nakagami)")
+        object.__setattr__(self, "m", m)
         eta = _bounded(decimal(self.eta, "eta"), "eta")
         if not Decimal("2.1") <= eta <= 8:
             raise ValueError("eta must lie in [2.1, 8] in this release")
@@ -99,14 +140,15 @@ class Model:
         canonical_eta = int(eta) if eta in (3, 4) else (
             spelling.rstrip("0").rstrip(".") if "." in spelling else spelling)
         object.__setattr__(self, "eta", canonical_eta)
-        if self.convention not in ("C-TX", "C-INR"):
+        if not isinstance(self.convention, str) or self.convention not in ("C-TX", "C-INR"):
             raise ValueError("convention must be 'C-TX' or 'C-INR'")
         lam = decimal(self.lam, "lam")
         if not 0 <= lam <= 10:
             raise ValueError("lam must lie in [0, 10] in this release; a small intensity may give a wide interval")
+        lam = _bounded(lam, "lam")
         if decimal(self.R0, "R0") != 1:
             raise ValueError("R0=1 is fixed by the normalization of the Letter")
-        object.__setattr__(self, "lam", str(lam))
+        object.__setattr__(self, "lam", _plain(lam))
         object.__setattr__(self, "R0", 1)
         for name in ("d1", "d2", "g"):
             object.__setattr__(self, name, _coefficient(getattr(self, name), name, gain=name == "g"))
@@ -115,7 +157,7 @@ class Model:
     def from_link(cls, *, p1: Scalar | Fraction = "0.3", p2: Scalar | Fraction = "0.7",
                   theta1: Scalar | Fraction = 1, theta2: Scalar | Fraction | None = None,
                   ell1: Scalar | Fraction = "1/8", ell2: Scalar | Fraction = "1/64",
-                  **fields) -> Model:
+                  **fields: Any) -> Model:
         """Compute the perfect-SIC link exactly, with one threshold per user.
 
         All link inputs must be finite and strictly positive. theta2=None
@@ -141,19 +183,26 @@ class Model:
         return cls(d1=d1, d2=d2, **fields)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Numerics:
-    """Precision of the queries; the provided banks remain certified at 160 bits."""
+    """Precision of the queries; the provided banks remain certified at 160 bits.
+
+    Built with keyword arguments only.
+    """
 
     precision_bits: int = 160
     ppp_dft_power: int = 18
     bank_policy: Literal["auto", "fresh"] = "auto"
 
     def __post_init__(self) -> None:
-        if type(self.precision_bits) is not int or not 160 <= self.precision_bits <= 1024:
+        bits = _integer(self.precision_bits)
+        if bits is None or not 160 <= bits <= 1024:
             raise ValueError("precision_bits must be an integer between 160 and 1024")
-        if type(self.ppp_dft_power) is not int or not 12 <= self.ppp_dft_power <= 20:
+        power = _integer(self.ppp_dft_power)
+        if power is None or not 12 <= power <= 20:
             raise ValueError("ppp_dft_power must be an integer between 12 and 20")
+        object.__setattr__(self, "precision_bits", bits)
+        object.__setattr__(self, "ppp_dft_power", power)
         if self.bank_policy not in ("auto", "fresh"):
             raise ValueError("bank_policy must be 'auto' or 'fresh' (PPP and Gamma)")
 
@@ -172,7 +221,7 @@ class SNRGrid:
         if not -1000 <= a < b <= 1000 or h <= 0 or h > b - a:
             raise ValueError("grid: -1000 <= start < stop <= 1000 and 0 < step <= stop-start")
         if any((x * 128).denominator != 1 for x in (a, b, h)):
-            raise ValueError("the grid must use exact multiples of 1/128 dB")
+            raise ValueError("grid: start, stop and step must be exact multiples of 1/128 dB")
         if (b - a) % h:
             raise ValueError("stop-start must be a multiple of step")
         for n, x in (("start", a), ("stop", b), ("step", h)):
@@ -218,7 +267,7 @@ class Enclosure:
     def __post_init__(self) -> None:
         if not (math.isfinite(self.lower) and math.isfinite(self.upper)
                 and 0 <= self.lower <= self.upper <= 1):
-            raise ArithmeticError(f"invalid probability enclosure: {self.lower}, {self.upper}")
+            raise CertificationError(f"Invalid probability enclosure: {self.lower}, {self.upper}")
 
     def as_dict(self) -> dict[str, float]:
         """The two raw bounds, e.g. for the archive regressions."""
@@ -227,8 +276,11 @@ class Enclosure:
     def format(self, *, scale: Scalar = 1, places: int = 4) -> str:
         """Outward decimal display of the interval divided by scale."""
         s = _bounded(decimal(scale, "scale"), "scale")
-        if s <= 0 or type(places) is not int or not 0 <= places <= 30:
-            raise ValueError("scale must be positive and places an integer between 0 and 30")
+        if s <= 0:
+            raise ValueError("scale must be positive")
+        places = _integer(places)
+        if places is None or not 0 <= places <= 30:
+            raise ValueError("places must be an integer between 0 and 30")
         # Exact rational division, followed by integer floor/ceiling: no
         # intermediate rounding can erase a strict inequality at a boundary.
         unit = Fraction(s) / 10 ** places
@@ -281,9 +333,10 @@ class ThresholdDifference:
     lower: float
     upper: float
 
-    def format(self, places: int = 4) -> str:
+    def format(self, *, places: int = 4) -> str:
         """Outward decimal display, including on fine grids."""
-        if type(places) is not int or not 0 <= places <= 30:
+        places = _integer(places)
+        if places is None or not 0 <= places <= 30:
             raise ValueError("places must be an integer between 0 and 30")
         # Exact rational scaling, then integer floor/ceiling, as in Enclosure.format:
         # independent of the caller's decimal context, traps included.

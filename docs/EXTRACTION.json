@@ -603,9 +603,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "loading constructors with integrity checks; numerical methods inherited unchanged; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
+      "src/certoutage/_runtime.py": "4b36e04247fd90371773898139d6403ad360e89f50cb1e56e0bc8108a832d0b5"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md; the one internal Numerics construction passes keywords, Numerics being keyword-only (29 November 2026, unreleased)"
   },
   {
     "source": "campaigns/t20/code/composer.py",
@@ -614,9 +614,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "selection of the Nakagami units128 grid; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
+      "src/certoutage/_runtime.py": "4b36e04247fd90371773898139d6403ad360e89f50cb1e56e0bc8108a832d0b5"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md; the one internal Numerics construction passes keywords, Numerics being keyword-only (29 November 2026, unreleased)"
   },
   {
     "source": "nakagami/code/thermal.py",
@@ -625,9 +625,9 @@
     "destination_sha256": "5a672331b06911e6531217914e49fcd8b04db9006a7d8388990a0abd692d43ce",
     "change": "constructor without chdir; rectangles and masses unchanged; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/_runtime.py": "7a7af886d0f04fe2a4f0eeafe03528330b989709a847e66b18e33dbb3f9bbf3e"
+      "src/certoutage/_runtime.py": "4b36e04247fd90371773898139d6403ad360e89f50cb1e56e0bc8108a832d0b5"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md"
+    "post_release_change": "Real path-loss exponent support outside _vendor, explicit eta=3,4 arithmetic preserved (0.3.0); thermal cell extrema delegated to exact outward thermal_levels at kappa=10 with unchanged bytes (27 November 2026, 0.4.0); see docs/LOGIC_CHANGES.md; the one internal Numerics construction passes keywords, Numerics being keyword-only (29 November 2026, unreleased)"
   },
   {
     "source": "ppp/code/oracles.py",
@@ -636,9 +636,9 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "dimensioning with a configurable grid, exact decimal comparisons and new public statuses; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
+      "src/certoutage/api.py": "522c2e6aaf2ed000fd4612ecb9f5d586ca94c5339febaa7c937710b073d428db"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); API review before 1.0: failed internal checks reach the caller as CertificationError, threshold_difference refuses non-decisions with TypeError and unreadable or inverted hand-built decisions with ValueError, _validate names the wrong argument and returns user as an int (NumPy integers accepted), grid is keyword-only in required_snr (29 November 2026, unreleased); threshold_difference raises TypeError for an argument that is not an SNRDecision (29 November 2026, unreleased)"
   },
   {
     "source": "ppp/code/minorants.py",
@@ -647,8 +647,8 @@
     "destination_sha256": "70309e3e64fd654929333d1f8871d11df81f14af47db61b0698aa97b1d8a408d",
     "change": "J_max: analytic distribution and integration for new cases; central certificates provided; T28b: comparability of decisions, exported target, precision of provided certificates corrected; T28c: integrity-check vocabulary, no numerical change",
     "post_release_sha256": {
-      "src/certoutage/api.py": "7cb0801b4c599b28dc7942f556a2f5886fcc9581098446c4954ddcaf4ea83647"
+      "src/certoutage/api.py": "522c2e6aaf2ed000fd4612ecb9f5d586ca94c5339febaa7c937710b073d428db"
     },
-    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0)"
+    "post_release_change": "Real path-loss exponent support outside _vendor; explicit eta=3,4 arithmetic preserved (0.3.0, 26 November 2026); PPP domain notes only when an inversion contributes, and a note for the trivial regime tau*a0 >= 1, no numerical change (0.3.0, 27 November 2026); see docs/LOGIC_CHANGES.md; explicit preparation, logical bank resolution and expanded integer N domain (0.4.0, 2026-11-28); see docs/LOGIC_CHANGES.md; non-string gain or interference values raise the explicit ValueError (29 November 2026, 0.4.0); API review before 1.0: failed internal checks reach the caller as CertificationError, threshold_difference refuses non-decisions with TypeError and unreadable or inverted hand-built decisions with ValueError, _validate names the wrong argument and returns user as an int (NumPy integers accepted), grid is keyword-only in required_snr (29 November 2026, unreleased); threshold_difference raises TypeError for an argument that is not an SNRDecision (29 November 2026, unreleased)"
   }
 ]

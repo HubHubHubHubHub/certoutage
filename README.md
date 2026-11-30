@@ -253,7 +253,8 @@ Eq. (3) + Gamma does not validate replacing PPP interference by Gamma.
 [Register of guarantees](docs/GUARANTEES.md) ·
 [Regeneration](docs/REGENERATION.md) · [Logic changes](docs/LOGIC_CHANGES.md) ·
 [Extraction inventory](docs/EXTRACTION.md) ·
-[Model parameters: fixed, free and planned](docs/PARAMETERS.md).
+[Model parameters: fixed, free and planned](docs/PARAMETERS.md) ·
+[Stability, versions and deprecation](docs/STABILITY.md).
 
 ## Provenance
 

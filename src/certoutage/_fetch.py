@@ -7,6 +7,7 @@ from importlib.resources import files
 from io import BytesIO
 import json
 import math
+import numbers
 import os
 from pathlib import Path
 import re
@@ -18,7 +19,7 @@ import warnings
 from . import _banks
 from ._banks import BankNotAvailable, IntegrityError
 from ._prepare import PreparedBank, prepare
-from .models import Model
+from .models import Model, _integer
 
 BANK_SET_SHA256 = "9be6b78b5e63ac2a422a05f8ec90505a26912a55bda688a43a503f46b45d2a61"
 # Published copies of the pinned set, tried in order on transport errors only:
@@ -171,8 +172,12 @@ def _verified_file(pin: dict, locations: tuple[str, ...], directory: Path | None
             # Yield outside the transport handler: installation errors must not
             # turn into retries against another mirror.
         except transport_errors as error:
-            last = _transport_error(location, error)
-            last.__cause__ = error
+            if isinstance(error, BankDownloadError) and str(error).startswith(f"Cannot fetch {location}:"):
+                last = error            # already names this location; do not wrap it twice
+            else:
+                # A redirect target refused by the handler names only the target: keep the location asked for.
+                last = _transport_error(location, error)
+                last.__cause__ = error
             failures.append(str(last))
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -281,7 +286,9 @@ def _check_ready(sizes: list[int], conflicts: list[str]) -> None:
                                "; ".join(missing) + reason)
 
 
-def fetch_banks(*sizes, url=None, directory=None, timeout=60.0) -> tuple[PreparedBank, ...]:
+def fetch_banks(*sizes: int | Model, url: str | None = None,
+                directory: str | os.PathLike[str] | None = None,
+                timeout: float = 60.0) -> tuple[PreparedBank, ...]:
     """Install pinned banks explicitly, from HTTPS/loopback HTTP or a local deposit.
 
     Sizes are exact integers in [8, 64] or Model instances. Existing valid
@@ -292,12 +299,19 @@ def fetch_banks(*sizes, url=None, directory=None, timeout=60.0) -> tuple[Prepare
     """
     if not sizes:
         raise ValueError("Supply at least one size; use fetch_banks(*range(8, 65)) for the whole set")
-    values = [item.N if isinstance(item, Model) else item for item in sizes]
-    if any(type(N) is not int or not 8 <= N <= 64 for N in values):
+    values = [item.N if isinstance(item, Model) else _integer(item) for item in sizes]
+    if any(N is None or not 8 <= N <= 64 for N in values):
         raise ValueError("Bank sizes must be exact integers in [8, 64] or Model instances")
     if url is not None and directory is not None:
         raise ValueError("url and directory are mutually exclusive")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+    if url is not None and not isinstance(url, str):
+        raise ValueError("url must be a string (an HTTPS location or a {file} template)")
+    if directory is not None and not isinstance(directory, (str, os.PathLike)):
+        raise ValueError("directory must be a path (str or os.PathLike)")
+    if isinstance(timeout, bool) or not isinstance(timeout, numbers.Real):
+        raise ValueError("timeout must be a finite positive number of seconds")
+    timeout = float(timeout)
+    if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a finite positive number of seconds")
     if directory is None and os.environ.get("CERTOUTAGE_OFFLINE", "0") not in ("", "0"):
         raise BankDownloadError("CERTOUTAGE_OFFLINE forbids downloads; use directory= for local files")
@@ -306,6 +320,12 @@ def fetch_banks(*sizes, url=None, directory=None, timeout=60.0) -> tuple[Prepare
     locations = ((url,) if url is not None else
                  (os.environ["CERTOUTAGE_BANKS_URL"],) if os.environ.get("CERTOUTAGE_BANKS_URL") else MIRRORS)
     local = None if directory is None else Path(directory)
+    # Check every location before anything is read, even if no transfer turns out to be needed.
+    if local is None:
+        for base in locations:
+            _check_url(base.replace("{file}", "BANK_SET.json"))
+    elif not local.is_dir():
+        raise BankDownloadError(f"directory is not an existing directory: {local}")
     archives = [a for a in index["archives"] if a["N"] in sizes]
     names = list(dict.fromkeys(name for N in sizes for name in _large_names(N)))
     result, conflicts = [], []

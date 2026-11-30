@@ -109,7 +109,7 @@ def test_queries_write_no_file(monkeypatch, tmp_path):
 def test_enclosures_are_valid_probability_intervals():
     contract = floor(Model(), 1).contract
     for lower, upper in [(0.5, 0.4), (-0.1, 0.2), (0.2, 1.1), (math.nan, 0.5), (0.1, math.inf)]:
-        with pytest.raises(ArithmeticError, match="invalid probability enclosure"):
+        with pytest.raises(ArithmeticError, match="Invalid probability enclosure"):
             Enclosure(lower, upper, contract)
 
 
@@ -124,7 +124,7 @@ def test_display_of_threshold_differences_ignores_decimal_traps():
     with localcontext() as context:
         context.traps[Inexact] = context.traps[Rounded] = True
         assert ThresholdDifference(1 / 3, 2 / 3).format() == "[0.3333, 0.6667]"
-        assert ThresholdDifference(-1 / 128, 1 / 128).format(2) == "[-0.01, 0.01]"
+        assert ThresholdDifference(-1 / 128, 1 / 128).format(places=2) == "[-0.01, 0.01]"
 
 
 @pytest.mark.parametrize("model", [Model(convention="C-INR", lam="0.1"), Model(convention="C-INR", lam=0, m=2),
