@@ -26,6 +26,13 @@ keywords:
   - interval arithmetic
   - Poisson point process
 doi: "10.5281/zenodo.24509256"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24509256"
+    description: "Concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.24640179"
+    description: "Version 0.4.0"
 repository-code: "https://github.com/HubHubHubHubHub/certoutage"
 references:
   - type: software
